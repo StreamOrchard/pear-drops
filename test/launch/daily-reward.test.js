@@ -421,12 +421,20 @@ const tabsFit = (page) =>
     };
   });
 
+test('without a weekly crate, the others keep Kick’s order after the daily one', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ minutes: 60, claimed: true, event: 180, eventName: 'Sunset Reward Case', welcome: 'claimable', weekly: null }));
+  await a.win.click(chest);
+  await until(a.win, () => document.querySelectorAll('.dr-pop .dr-tab').length === 3, 'three tabs');
+  assert.deepEqual((await tabsFit(a.win)).labels, ['Daily', 'Sunset', 'Welcome']);
+  await a.win.keyboard.press('Escape');
+});
+
 test('four crates: short names that fit, the open tab alone with its chest; the Weekly Reward’s page says its week', async () => {
   await a.app.evaluate(() => global.pdDemo.daily({ minutes: 60, claimed: true, event: 180, eventName: 'Sunset Reward Case', welcome: 'claimable', weekly: 420 }));
   await a.win.click(chest);
   await until(a.win, () => document.querySelectorAll('.dr-pop .dr-tab').length === 4, 'four tabs');
   const fit = await tabsFit(a.win);
-  assert.deepEqual(fit.labels.slice().sort(), ['Daily', 'Sunset', 'Weekly', 'Welcome'], 'without the words every crate’s name has');
+  assert.deepEqual(fit.labels, ['Daily', 'Weekly', 'Sunset', 'Welcome'], 'without the words every crate’s name has, the weekly one second though Kick lists it after the event’s');
   assert.deepEqual(fit.cut, [], 'no name cut short');
   assert.ok(fit.inside);
   assert.deepEqual(
