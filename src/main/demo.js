@@ -520,7 +520,6 @@ class DemoApi {
     return {
       data: [
         { id: d.id, name: 'Daily Reward', recurrence: 'daily', status: d.status, featured: false, window, condition: { type: 'watch_time_minutes', progress: d.minutes, threshold: 60 }, drop_table: table, animations: null },
-        ...(this.weekly ? [this.weeklyChallenge(day)] : []),
         ...(e
           ? [
               {
@@ -539,6 +538,8 @@ class DemoApi {
               },
             ]
           : []),
+        // After the event's, so the pages put it second themselves.
+        ...(this.weekly ? [this.weeklyChallenge(day)] : []),
       ],
       message: 'success',
     };

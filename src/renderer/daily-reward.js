@@ -198,12 +198,15 @@ function factsRow(dr) {
 // ------------------------------------------------------------------ the crates, as tabs
 
 /**
- * Every crate Kick offers today: the daily one first, then the others in Kick's order (an
- * event's, the Welcome Reward). One tab each; a single crate has no tabs.
+ * Every crate Kick offers today: the daily one first, then the weekly one, which is always there,
+ * then the others in Kick's order (an event's, the Welcome Reward). One tab each; a single crate
+ * has no tabs.
  */
 function crateList(dr) {
   const daily = { id: dr.id ?? 'daily', daily: true, label: 'Daily', title: 'Daily reward', state: dr.state, theme: 'daily' };
-  return [daily, ...(dr.extras ?? []).map((e) => ({ id: e.id, label: tabLabel(e.name), title: e.name || 'Event reward', state: e.state, theme: e.theme ?? 'event', prize: e.won?.winner }))];
+  const extras = dr.extras ?? [];
+  const weekly = (e) => e.recurrence === 'weekly';
+  return [daily, ...[...extras.filter(weekly), ...extras.filter((e) => !weekly(e))].map((e) => ({ id: e.id, label: tabLabel(e.name), title: e.name || 'Event reward', state: e.state, theme: e.theme ?? 'event', prize: e.won?.winner }))];
 }
 
 /**
