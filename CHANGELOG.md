@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.37 (current)
+## 0.1.38 (current)
+- The Weekly Reward's tab is always second, after the daily crate's
+
+## 0.1.37
 - The Weekly Reward can be claimed, stays on the card until its week ends, and four crates' tabs fit
 
 ## 0.1.36
