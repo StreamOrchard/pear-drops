@@ -333,6 +333,16 @@ const WINTER_PRIZES = prizeList('gift', [
   ['rare', 'Frosty', 'badge', '❄️', 195],
   ['epic', 'Snow Buddy', 'emote', '⛄', 200],
 ]);
+// The Weekly Reward's: a streak recharge (a prize that isn't an emote or badge) and a rare emote.
+const WEEKLY_PRIZES = prizeList('weekly', [
+  ['epic', 'Streaks Recharge', 'streak_recharge', '⚡', 190],
+  ['rare', 'Night Shift', 'emote', '🌙', 240],
+]);
+const WEEKLY_TABLE = [
+  ['common', 35],
+  ['rare', 33],
+  ['epic', 31],
+];
 const prizesFor = (name) => (themeOf(name) === 'winter' ? WINTER_PRIZES : EVENT_PRIZES);
 /** An id like Kick's (UUIDv7): it starts with the time it was made. */
 const uuid7 = (t) => {
@@ -391,6 +401,10 @@ class DemoApi {
     // An event's crate, as Kick lists Trick or Treat: another daily challenge, featured, 3 hours a
     // day, for a week. Only when a test or a capture adds it (pdDemo.daily({ event })).
     this.event = null;
+    // Kick's Weekly Reward: 10 hours of watching in a week (Monday to Monday, UTC). Only when a
+    // test or a capture adds it (pdDemo.daily({ weekly })). `refuse`: its claim fails as Kick's did
+    // once, with an HTTP 500.
+    this.weekly = null;
     this.inventory = []; // what the stand-in account has won from event crates: Kick's rewards list
     this.levelData = { level: 42, progress_xp: 340, xp_to_next_level: 260 };
     this.streakDays = 12;
@@ -506,6 +520,7 @@ class DemoApi {
     return {
       data: [
         { id: d.id, name: 'Daily Reward', recurrence: 'daily', status: d.status, featured: false, window, condition: { type: 'watch_time_minutes', progress: d.minutes, threshold: 60 }, drop_table: table, animations: null },
+        ...(this.weekly ? [this.weeklyChallenge(day)] : []),
         ...(e
           ? [
               {
@@ -526,6 +541,25 @@ class DemoApi {
           : []),
       ],
       message: 'success',
+    };
+  }
+
+  /** The Weekly Reward as Kick lists it: its week runs from Monday, 00:00 UTC. */
+  weeklyChallenge(day) {
+    const w = this.weekly;
+    const start = day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000;
+    return {
+      id: w.id,
+      name: 'Weekly Reward',
+      description: 'Claim your Weekly Reward for a chance at a made-up prize.',
+      recurrence: 'weekly',
+      status: w.status,
+      featured: false,
+      window: { starts_at: new Date(start).toISOString(), ends_at: new Date(start + 7 * 86_400_000).toISOString() },
+      condition: { type: 'watch_time_minutes', progress: w.minutes, threshold: 600 },
+      drop_table: WEEKLY_TABLE.map(([rarity, weighting]) => ({ rarity, weighting })),
+      animations: null,
+      ...(w.won ? { winner: w.won } : {}),
     };
   }
 
@@ -574,6 +608,7 @@ class DemoApi {
   /** The stand-in claim: Kick's reel (its 24 tiles), a winner picked by the odds, a duplicate's level progress. */
   async claimDaily(id) {
     if (this.event && id === this.event.id) return this.claimEvent();
+    if (this.weekly && id === this.weekly.id) return this.claimWeekly();
     const target = id === this.welcome.id ? this.welcome : this.daily;
     if (target.status !== 'claimable') throw Object.assign(new Error('HTTP 400'), { status: 400, body: { message: 'Challenge not claimable' } });
     let roll = Math.random() * 1_000_000;
@@ -614,6 +649,22 @@ class DemoApi {
     e.won = this.pickPrize();
     this.addPrize(prizesFor(e.name).find((p) => p.id === e.won.id), e.name);
     return { data: { reveal_type: 'instant', roulette: [], winner: e.won, consolation: null }, message: 'success' };
+  }
+
+  /**
+   * The Weekly Reward opens at once, like an event's crate. Its prize can be one the app has no
+   * word for (Kick's Streaks Recharge): a type of its own and a square thumbnail.
+   */
+  claimWeekly() {
+    const w = this.weekly;
+    if (w.refuse) throw Object.assign(new Error('HTTP 500'), { status: 500, body: { data: { details: 'failed to claim challenge', type: 'INTERNAL_SERVER_ERROR' } } });
+    if (w.status !== 'claimable') throw Object.assign(new Error('HTTP 400'), { status: 400, body: { message: 'Challenge not claimable' } });
+    w.status = 'claimed';
+    const prize = WEEKLY_PRIZES.find((p) => p.id === w.nextWinner) ?? WEEKLY_PRIZES[0];
+    w.nextWinner = null;
+    w.won = { id: prize.id, rarity: prize.rarity, type: prize.type, card_url: '', thumbnail_url: prize.thumbnail_url };
+    this.addPrize(prize, 'Weekly Reward');
+    return { data: { reveal_type: 'instant', roulette: [], winner: w.won, consolation: null }, message: 'success' };
   }
 
   /** The event's next prize, by its odds (or the one a test picked), as the claim gives it. */
@@ -694,6 +745,10 @@ class DemoApi {
     if (this.daily.status === 'in_progress') {
       this.daily.minutes = Math.min(60, this.daily.minutes + amount);
       if (this.daily.minutes >= 60) this.daily.status = 'claimable';
+    }
+    if (this.weekly?.status === 'in_progress') {
+      this.weekly.minutes = Math.min(600, this.weekly.minutes + amount);
+      if (this.weekly.minutes >= 600) this.weekly.status = 'claimable';
     }
     if (this.event?.status === 'in_progress') {
       this.event.minutes = Math.min(180, this.event.minutes + amount);

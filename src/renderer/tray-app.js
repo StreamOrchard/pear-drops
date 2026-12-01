@@ -4,6 +4,7 @@ let state = null;
 let page = 'main'; // or 'reward': the daily reward's card, claimed right here
 let revealing = false;
 let rewardTab = null; // the crate open on the reward page (its tab): chosen as it opens
+let claimError = null; // { id, text }: why the last claim didn't go through, shown over its Claim until the next click
 
 /** Kick's daily reward, or null before the first answer. */
 function dailyReward() {
@@ -91,7 +92,7 @@ function render() {
   const dr = dailyReward();
   if (page === 'reward' && dr && !['signed-out', 'hidden'].includes(dr.state)) {
     // The reveal owns the card until it's over.
-    if (!revealing) setHTML(root, rewardCard(dr, { where: 'tray', tab: rewardTab }));
+    if (!revealing) setHTML(root, rewardCard(dr, { where: 'tray', tab: rewardTab, error: claimError }));
     return fit();
   }
   page = 'main';
@@ -222,11 +223,13 @@ async function reveal(card, id, get) {
   revealing = true;
   for (const b of card.querySelectorAll('.dr-claim')) b.setAttribute('disabled', '');
   const how = revealFor(dailyReward(), id);
-  const r = await get();
+  const r = await get().catch(() => ({ error: 'Kick didn’t answer. Try again in a minute.' }));
   if (r?.winner) {
     card.classList.add('revealing');
     await playReveal(card.querySelector('.dr-reveal'), r, { ...how, tile: 92 });
   }
+  // Not claimed: the card says why, over the Claim (the main window's toast, here).
+  claimError = r?.error ? { id: id ?? null, text: r.error } : null;
   endReveal(card);
   revealing = false;
   render();
@@ -234,6 +237,8 @@ async function reveal(card, id, get) {
 
 document.addEventListener('click', (event) => {
   const target = event.target.closest('[data-action]');
+  // The next click puts the card back as it was (a Claim tries again).
+  if (target && claimError) claimError = null;
   if (target) actions[target.dataset.action]?.(target);
 });
 // Ctrl/⌘+K here: the main window, with its search box open.

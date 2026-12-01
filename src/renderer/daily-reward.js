@@ -203,7 +203,16 @@ function factsRow(dr) {
  */
 function crateList(dr) {
   const daily = { id: dr.id ?? 'daily', daily: true, label: 'Daily', title: 'Daily reward', state: dr.state, theme: 'daily' };
-  return [daily, ...(dr.extras ?? []).map((e) => ({ id: e.id, label: e.name || 'Event reward', title: e.name || 'Event reward', state: e.state, theme: e.theme ?? 'event', prize: e.won?.winner }))];
+  return [daily, ...(dr.extras ?? []).map((e) => ({ id: e.id, label: tabLabel(e.name), title: e.name || 'Event reward', state: e.state, theme: e.theme ?? 'event', prize: e.won?.winner }))];
+}
+
+/**
+ * A crate's name on its tab, without the words every crate's has: "Sunset Reward Case" is
+ * "Sunset", "Weekly Reward" is "Weekly". The whole name is on the line under the tabs.
+ */
+function tabLabel(name) {
+  const short = (name ?? '').replace(/\b(rewards?|cases?|crates?|chests?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return short || name || 'Event reward';
 }
 
 /** The crates still filling by watch time (the daily one first), for the stream watched for them. */
@@ -273,10 +282,12 @@ function cardHead(crates, active, { where, title, sub, theme }) {
  * What to know about a crate's time: when it resets, the deadline, or the next one. On an event's
  * last day (`until`, its end, comes at the reset) there's no next one: the event ends then.
  */
-function crateSub(state, endsAt, until = null) {
+function crateSub(state, endsAt, until = null, weekly = false) {
   if (!endsAt) return '';
   const next = until && endsAt >= until ? `Last one · event ends in ${fmtDur(until - Date.now())}` : `Next one in ${fmtDur(endsAt - Date.now())}`;
-  return { earning: `Resets at ${fmtClock(endsAt)}`, ready: `Claim before ${fmtClock(endsAt)}`, claimed: next }[state] ?? '';
+  // A week's end is days away: its day too ("Mon 1:00 AM").
+  const when = weekly ? fmtWhen(endsAt) : fmtClock(endsAt);
+  return { earning: `Resets ${weekly ? '' : 'at '}${when}`, ready: `Claim before ${when}`, claimed: next }[state] ?? '';
 }
 
 /**
@@ -285,11 +296,11 @@ function crateSub(state, endsAt, until = null) {
  * @param {object} dr the daily reward state
  * @param {{ where?: 'pop'|'tray', revealing?: boolean, tab?: string|null }} o tab: the open crate's id (the daily's when unset or gone)
  */
-function rewardCard(dr, { where = 'pop', revealing = false, tab = null } = {}) {
+function rewardCard(dr, { where = 'pop', revealing = false, tab = null, error = null } = {}) {
   if (!dr) return '';
   const crates = dr.state === 'unavailable' || dr.state === 'loading' ? [] : crateList(dr);
   const e = (dr.extras ?? []).find((x) => x.id === tab);
-  if (e) return crateCard(dr, e, crates, { where, revealing });
+  if (e) return crateCard(dr, e, crates, { where, revealing, error: error?.id === e.id ? error.text : null });
   const left = Math.max(0, dr.threshold - dr.minutes);
   const top = cardHead(crates, dr.id, { where, title: 'Daily reward', sub: crateSub(dr.state, dr.endsAt), theme: 'daily' });
 
@@ -320,12 +331,15 @@ function rewardCard(dr, { where = 'pop', revealing = false, tab = null } = {}) {
       ${ready ? '' : `<div class="dr-progress"><span class="label">Watched today</span><span class="bar"><i style="width:${(dr.minutes / Math.max(1, dr.threshold)) * 100}%"></i></span><span><b>${dr.minutes}</b> of ${dr.threshold} min</span></div>`}`;
     middle = `${factsRow(dr)}${rarityTable(dr)}
       <div class="dr-dupe-line">${dupeRing(dr.duplicateChance)}<span><b>${fmtChance(dr.duplicateChance)} chance of a duplicate</b><small>${n(dr.collection?.owned)} of Kick’s ${n(dr.collection?.total)} cards are yours</small></span></div>`;
-    actions = `<div class="dr-actions">${claimButton({ ...dr, daily: true, theme: 'daily', minutes: dr.minutes, threshold: dr.threshold, watching: dr.watching || left === 0 })}</div>`;
+    actions = `${claimErrorLine(error && !error.id ? error.text : null)}<div class="dr-actions">${claimButton({ ...dr, daily: true, theme: 'daily', minutes: dr.minutes, threshold: dr.threshold, watching: dr.watching || left === 0 })}</div>`;
   }
   return `<div class="dr-card at-${where} state-${dr.state} ${crates.length > 1 ? 'tabbed' : ''} ${revealing ? 'revealing' : ''}">${top}${stage}
     <div class="dr-body">${middle}</div>${actions}
     <div class="dr-reveal" hidden></div></div>`;
 }
+
+/** Why a claim didn't go through, over its Claim (the tray's card, which has no toasts). */
+const claimErrorLine = (text) => (text ? `<p class="dr-claim-error" role="alert">${icon('alert')}<span>${esc(text)}</span></p>` : '');
 
 /** The day an event's crate is offered until, as people say it: "Nov 1". */
 const fmtCrateDay = (t) => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
@@ -366,7 +380,7 @@ function prizeStrip(e, where) {
       : `<span class="dr-won-tile r-${esc(p.rarity)}" data-tip="${esc([p.name, cardKind(p), fmtWonDay(p.at)].filter(Boolean).join(' · '))}">${img(p.image, '', p.name || cardKind(p))}<small>${label(p.at)}</small></span>`,
   );
   const empty = '<span class="dr-won-tile open"></span>'.repeat(Math.max(0, slots - shown.length));
-  return `<div class="dr-won"><div class="dr-won-head"><span>Won this event</span><b>${n(prizes.filter((p) => !p.xp).length)}</b><span class="spacer"></span>${e.days ? `<span class="dr-won-days">${n(Math.min(prizes.length, e.days))} of ${n(e.days)} days</span>` : ''}</div>
+  return `<div class="dr-won"><div class="dr-won-head"><span>${e.recurrence === 'weekly' ? 'Won so far' : 'Won this event'}</span><b>${n(prizes.filter((p) => !p.xp).length)}</b><span class="spacer"></span>${e.days ? `<span class="dr-won-days">${n(Math.min(prizes.length, e.days))} of ${n(e.days)} days</span>` : ''}</div>
     <div class="dr-won-row">${tiles.join('')}${empty}</div></div>`;
 }
 
@@ -382,26 +396,29 @@ function crateOdds(e) {
  * and a theme of colours worked out from them) or the one-time Welcome Reward. The same parts as
  * the daily one's, and what's its own: its description, the days it runs, what it has given.
  */
-function crateCard(dr, e, crates, { where, revealing }) {
+function crateCard(dr, e, crates, { where, revealing, error = null }) {
   const theme = esc(e.theme ?? 'event');
   const daily = e.until && e.endsAt && e.until > e.endsAt;
-  const top = cardHead(crates, e.id, { where, title: e.name || 'Event reward', sub: crateSub(e.state, e.endsAt, e.until), theme });
+  // Kick's Weekly Reward: its watch time and its claim are a week's, not a day's.
+  const weekly = e.recurrence === 'weekly';
+  const period = weekly ? 'this week' : 'today';
+  const top = cardHead(crates, e.id, { where, title: e.name || 'Event reward', sub: crateSub(e.state, e.endsAt, e.until, weekly), theme });
   const art = e.media?.idle ? `<video class="dr-crate" src="${esc(e.media.idle)}" autoplay loop muted playsinline data-fallback="crate"></video>` : crateArt('idle');
   let stage;
   if (e.state === 'claimed') {
     const w = e.won?.winner;
     if (w?.xp) stage = `<div class="dr-stage won xp"><div class="dr-won-glow"></div><div class="dr-xp-big">${icon('trophy')}<b>+${fmtLeft(w.xp)}</b><span>watch time</span></div></div>`;
     else if (w?.image) stage = `<div class="dr-stage won crate r-${esc(w.rarity)}"><div class="dr-won-glow"></div>${img(w.image, 'dr-won-card square', w.name || cardKind(w))}</div>`;
-    else stage = `<div class="dr-stage crate">${crateArt('dim')}<div class="dr-stage-msg">${icon('check')}Claimed today${e.won?.by === 'elsewhere' ? ' on Kick' : ''}.</div></div>`;
+    else stage = `<div class="dr-stage crate">${crateArt('dim')}<div class="dr-stage-msg">${icon('check')}Claimed ${period}${e.won?.by === 'elsewhere' ? ' on Kick' : ''}.</div></div>`;
     if (w) stage += `<div class="dr-result">${prizeLine(e.won)}</div>`;
   } else {
     const ready = e.state === 'ready';
     const preload = ready && e.media?.unbox ? `<video class="dr-preload" src="${esc(e.media.unbox)}" preload="auto" muted hidden></video>` : '';
     stage = `<div class="dr-stage crate ${ready ? 'ready' : 'earning'}">${art}${ready ? '<span class="chip dr-ready">Ready</span>' : ''}${preload}</div>
-      ${ready || e.condition !== 'watch_time_minutes' ? '' : `<div class="dr-progress"><span class="label">Watched today</span><span class="bar"><i style="width:${(e.minutes / Math.max(1, e.threshold)) * 100}%"></i></span><span><b>${fmtLeft(e.minutes)}</b> of ${fmtHours(e.threshold)}</span></div>`}`;
+      ${ready || e.condition !== 'watch_time_minutes' ? '' : `<div class="dr-progress"><span class="label">Watched ${period}</span><span class="bar"><i style="width:${(e.minutes / Math.max(1, e.threshold)) * 100}%"></i></span><span><b>${fmtLeft(e.minutes)}</b> of ${fmtHours(e.threshold)}</span></div>`}`;
   }
   const facts = [
-    e.condition === 'watch_time_minutes' ? `<span class="dr-fact" data-tip="Watch time it needs, on any Kick stream">${icon('clock')}<b>${fmtHours(e.threshold)}</b> a day</span>` : '',
+    e.condition === 'watch_time_minutes' ? `<span class="dr-fact" data-tip="Watch time it needs, on any Kick stream">${icon('clock')}<b>${fmtHours(e.threshold)}</b> a ${weekly ? 'week' : 'day'}</span>` : '',
     daily ? `<span class="dr-fact grow">${chestMark()}New one daily until <b>${fmtCrateDay(e.until - 1)}</b></span>` : '',
   ].join('');
   const left = Math.max(0, e.threshold - e.minutes);
@@ -414,7 +431,7 @@ function crateCard(dr, e, crates, { where, revealing }) {
   return `<div class="dr-card at-${where} crate theme-${theme} state-${esc(e.state)} ${crates.length > 1 ? 'tabbed' : ''} ${revealing ? 'revealing' : ''}">${top}
     ${e.description ? `<p class="dr-desc">${esc(e.description)}</p>` : ''}${stage}
     <div class="dr-body">${facts ? `<div class="dr-facts">${facts}</div>` : ''}${crateOdds(e)}${prizeStrip(e, where)}</div>
-    <div class="dr-actions">${actions}</div>
+    ${claimErrorLine(error)}<div class="dr-actions">${actions}</div>
     <div class="dr-reveal" hidden></div></div>`;
 }
 

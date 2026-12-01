@@ -68,6 +68,13 @@ function themeOf(name, idleUrl) {
   return THEMES.find(([, re]) => re.test(words))?.[0] ?? 'event';
 }
 
+/**
+ * Crates that come back: the daily one, an event's (also daily), and Kick's Weekly Reward. One of
+ * these stays on the card once claimed, showing what it gave, until it resets.
+ */
+const RESETTING = ['daily', 'weekly'];
+const resets = (c) => RESETTING.includes(c?.recurrence);
+
 /** One challenge, in the app's words: earning, ready or claimed. */
 function readChallenge(c) {
   if (!c || typeof c !== 'object' || c.id == null) return null;
@@ -100,9 +107,9 @@ function readChallenge(c) {
 
 /**
  * The daily one and the rest: an event's crate (Kick lists it as another daily challenge, featured,
- * with videos and odds of its own) or the Welcome Reward. Only the others Pear Drops can do
- * something about: one that's ready to claim, one that fills by watching, or an event's that was
- * claimed today (it stays, showing what it gave). The Welcome Reward waits on Kick's own sign-up
+ * with videos and odds of its own), the Weekly Reward or the Welcome Reward. Only the others Pear
+ * Drops can do something about: one that's ready to claim, one that fills by watching, or one that
+ * resets (an event's, the weekly one) and was claimed in its day or week (it stays, showing what it gave). The Welcome Reward waits on Kick's own sign-up
  * steps, a pop-up kick.com shows when it chooses, with no link to it. An event's crate goes when its
  * event ends, even if Kick still lists it.
  */
@@ -112,7 +119,7 @@ function readChallenges(body, oneOff = null, now = Date.now()) {
   const watched = unique.filter((c) => c.recurrence === 'daily' && c.condition === 'watch_time_minutes');
   const daily = watched.find((c) => !c.featured) ?? watched[0] ?? null;
   const extras = unique.filter(
-    (c) => c !== daily && !(c.until && c.until <= now) && (c.state === 'ready' || (c.state === 'earning' && c.condition === 'watch_time_minutes') || (c.state === 'claimed' && c.recurrence === 'daily')),
+    (c) => c !== daily && !(c.until && c.until <= now) && (c.state === 'ready' || (c.state === 'earning' && c.condition === 'watch_time_minutes') || (c.state === 'claimed' && resets(c))),
   );
   return { daily, extras };
 }
@@ -264,8 +271,12 @@ function kindOf(card) {
   return `${card?.rarity ? card.rarity[0].toUpperCase() + card.rarity.slice(1) : 'Common'} ${type}`;
 }
 
-/** What the record in History says about a claim: an event's crate says its name first, then the prize's. */
+/**
+ * What the record in History says about a claim: an event's crate says its name first, then the
+ * prize's. A claim Kick answered with no prize at all (not even a duplicate's) just says it was claimed.
+ */
 function claimText(reel, crate = null) {
+  if (!reel.winner && !reel.duplicate) return { reward: 'Claimed', text: `${crate ?? 'Daily reward'}: claimed` };
   const kind = kindOf(reel.winner);
   const from = crate ? `${crate}: ` : '';
   const toLevel = reel.levelTo ? ` to Level ${reel.levelTo}` : '';
@@ -388,7 +399,7 @@ class DailyReward extends EventEmitter {
     this.keepWatchTime();
     const now = this.daily?.state ?? null;
     if (now === 'ready' && was === 'earning') this.emit('ready', this.snapshot());
-    for (const e of this.extras) if (e.state === 'ready' && wasExtras.get(e.id) === 'earning') this.emit('crate-ready', { id: e.id, name: e.name, endsAt: e.recurrence === 'daily' ? e.endsAt : null });
+    for (const e of this.extras) if (e.state === 'ready' && wasExtras.get(e.id) === 'earning') this.emit('crate-ready', { id: e.id, name: e.name, endsAt: resets(e) ? e.endsAt : null });
     this.emit('change');
     this.afterRefresh();
   }
@@ -417,7 +428,7 @@ class DailyReward extends EventEmitter {
    * there's an event's crate (or one was won). Keeps each event's prizes, newest first.
    */
   async refreshPrizes() {
-    if (!this.kick.rewards || (!this.extras.some((e) => e.recurrence === 'daily') && !Object.keys(this.saved.won ?? {}).length)) return;
+    if (!this.kick.rewards || (!this.extras.some(resets) && !Object.keys(this.saved.won ?? {}).length)) return;
     const list = rewardsOf(await this.kick.rewards().catch(() => null));
     if (!list.length) return;
     this.prizes = new Map(list.map((p) => [p.id, p]));
@@ -442,7 +453,7 @@ class DailyReward extends EventEmitter {
     const now = this.now();
     const mode = claimMode(this.settings());
     let soonest = Infinity;
-    for (const c of [d, ...this.extras].filter((x) => x?.state === 'ready' && x.endsAt && (x === d || x.recurrence === 'daily'))) {
+    for (const c of [d, ...this.extras].filter((x) => x?.state === 'ready' && x.endsAt && (x === d || resets(x)))) {
       const day = dayOf(c.startsAt ?? now);
       const autoAt = mode === 'now' ? now : mode === 'before-reset' ? c.endsAt - AUTO_BEFORE_MS : Infinity;
       if (now >= autoAt && this.autoTried[c.id] !== day) {
@@ -500,11 +511,13 @@ class DailyReward extends EventEmitter {
         this.saved = { ...this.saved, day: dayOf(this.daily.startsAt ?? this.now()), reel, by };
         this.daily = { ...this.daily, state: 'claimed', minutes: this.daily.threshold };
       } else {
-        // An event's crate stays on the card, showing what it gave, until it resets.
+        // An event's crate (or the weekly one) stays on the card, showing what it gave, until it
+        // resets. Each is kept by the day its day or week started; a week's outlasts a day's.
         const day = dayOf(crate?.startsAt ?? this.now());
-        const events = Object.fromEntries(Object.entries(this.saved.events ?? {}).filter(([, e]) => e.day === day));
+        const kept = dayOf(this.now() - 7 * 86_400_000);
+        const events = Object.fromEntries(Object.entries(this.saved.events ?? {}).filter(([, e]) => e.day >= kept));
         this.saved = { ...this.saved, events: { ...events, [id]: { day, reel, by } } };
-        this.extras = this.extras.flatMap((e) => (e.id !== id ? [e] : e.recurrence === 'daily' ? [{ ...e, state: 'claimed', minutes: e.threshold, winner: reel.winner }] : []));
+        this.extras = this.extras.flatMap((e) => (e.id !== id ? [e] : resets(e) ? [{ ...e, state: 'claimed', minutes: e.threshold, winner: reel.winner }] : []));
       }
       this.slot?.save?.(this.saved);
       this.history?.add('daily-reward', {
@@ -549,7 +562,7 @@ class DailyReward extends EventEmitter {
    * rewards list leaves watch time out.
    */
   keepWatchTime() {
-    for (const e of this.extras.filter((x) => x.state === 'claimed' && x.name && x.recurrence === 'daily')) {
+    for (const e of this.extras.filter((x) => x.state === 'claimed' && x.name && resets(x))) {
       const w = this.lastClaim(e.id)?.winner ?? e.winner;
       const since = e.startsAt ?? this.now() - 86_400_000;
       if (!w?.xp || (this.saved.won?.[e.name] ?? []).some((p) => p.xp && p.at >= since)) continue;
@@ -571,7 +584,7 @@ class DailyReward extends EventEmitter {
     const d = this.daily;
     const e = this.extras.find((x) => x.state === 'ready');
     if (!d || d.state === 'ready' || !e) return d;
-    return { ...d, state: 'ready', endsAt: e.recurrence === 'daily' && e.endsAt ? e.endsAt : d.endsAt, crate: e.name || null, theme: e.theme };
+    return { ...d, state: 'ready', endsAt: resets(e) && e.endsAt ? e.endsAt : d.endsAt, crate: e.name || null, theme: e.theme };
   }
 
     /** A winner Kick gave without its type, with the type from the card list (or none: an event's prize). */
@@ -627,7 +640,7 @@ class DailyReward extends EventEmitter {
           state: e.state,
           minutes: e.minutes,
           threshold: e.threshold,
-          endsAt: e.recurrence === 'daily' ? e.endsAt : null,
+          endsAt: resets(e) ? e.endsAt : null,
           until: e.until,
           days: e.until && e.from ? Math.round((e.until - e.from) / 86_400_000) : null,
           featured: e.featured,

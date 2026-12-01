@@ -172,6 +172,27 @@ test('the stand-in event crate: listed like Kick’s Trick or Treat, filled by w
   assert.ok((await api.claimDaily('event-demo')).data.winner.id.startsWith('prize-'));
 });
 
+test('the stand-in Weekly Reward: a week from Monday, filled by watching, refusing its claim on request, then opening onto a streak recharge', async () => {
+  const { api } = createDemo();
+  api.loggedIn = true;
+  api.weekly = { id: 'weekly-demo', minutes: 596, status: 'in_progress' };
+  const w = (await api.dailyChallenges()).data.find((c) => c.id === 'weekly-demo');
+  assert.deepEqual([w.name, w.recurrence, w.condition.threshold], ['Weekly Reward', 'weekly', 600]);
+  assert.equal(new Date(w.window.starts_at).getUTCDay(), 1, 'from Monday');
+  assert.equal(Date.parse(w.window.ends_at) - Date.parse(w.window.starts_at), 7 * 86_400_000);
+  await assert.rejects(api.claimDaily('weekly-demo'), { status: 400 }, 'not ready yet');
+  for (let i = 0; i < 2; i++) api.creditWatch('pixelpear');
+  assert.equal((await api.dailyChallenges()).data.find((c) => c.id === 'weekly-demo').status, 'claimable');
+  api.weekly.refuse = true;
+  await assert.rejects(api.claimDaily('weekly-demo'), (err) => err.status === 500 && err.body.data.details === 'failed to claim challenge');
+  api.weekly.refuse = false;
+  const { data: won } = await api.claimDaily('weekly-demo');
+  assert.deepEqual([won.reveal_type, won.winner.id, won.winner.type], ['instant', 'weekly-0', 'streak_recharge']);
+  assert.equal((await api.rewards()).data.rewards.find((r) => r.reward_id === 'weekly-0').display_label, 'Streaks Recharge');
+  api.weekly = { id: 'weekly-demo', minutes: 600, status: 'claimable', nextWinner: 'weekly-1' };
+  assert.equal((await api.claimDaily('weekly-demo')).data.winner.type, 'emote');
+});
+
 test('the stand-in rewards list names each event prize won, by event and day; a winter event has its own; watch time on request', async () => {
   const { api } = createDemo();
   await assert.rejects(api.rewards(), { status: 401 });

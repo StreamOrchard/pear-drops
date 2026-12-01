@@ -205,9 +205,12 @@ class KickApi {
     return this.request(`${WEB}/api/v1/rewards`);
   }
 
-  /** Really claims: only from the user's Claim, or the automatic claim they chose. */
+  /**
+   * Really claims: only from the user's Claim, or the automatic claim they chose. With no body, as
+   * kick.com's own claim: the Weekly Reward refused one sent with `{}` (HTTP 500).
+   */
   async claimDaily(challengeId) {
-    return this.request(`${WEB}/api/v1/gamification/challenges/${encodeURIComponent(challengeId)}/claim`, { method: 'POST', body: {} });
+    return this.request(`${WEB}/api/v1/gamification/challenges/${encodeURIComponent(challengeId)}/claim`, { method: 'POST' });
   }
 
   async follow(slug) {

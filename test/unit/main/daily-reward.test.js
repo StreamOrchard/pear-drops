@@ -813,3 +813,110 @@ test('needsWatching: while the daily crate or an event’s fills by watch time, 
   reward.stop();
   assert.equal(reward.needsWatching(), false);
 });
+
+// ------------------------------------------------------------------ Kick's Weekly Reward
+
+/** Kick's Weekly Reward: 10 hours of watching, Monday to Monday UTC (Oct 19 to 26 here). */
+function weeklyCrate({ status = 'in_progress', progress = 420, ...rest } = {}) {
+  return challenge({
+    id: 'wk-1',
+    name: 'Weekly Reward',
+    description: 'Claim your Weekly Reward for a chance to win big!',
+    recurrence: 'weekly',
+    status,
+    condition: { type: 'watch_time_minutes', progress, threshold: 600 },
+    window: { starts_at: '2026-10-19T00:00:00Z', ends_at: '2026-10-26T00:00:00Z' },
+    drop_table: [
+      { rarity: 'common', weighting: 35 },
+      { rarity: 'rare', weighting: 33 },
+      { rarity: 'epic', weighting: 31 },
+    ],
+    animations: { idle_url: 'https://static.kick.com/rewards/weekly-rewards-2612/idle', unbox_url: 'https://static.kick.com/rewards/weekly-rewards-2612/unbox' },
+    ...rest,
+  });
+}
+const RECHARGE = { id: 'sr1', rarity: 'epic', type: 'streak_recharge', card_url: '', thumbnail_url: 'https://content.kick.com/public/rewards/thumbnails/sr1.webp' };
+
+test('the Weekly Reward is one of the others, with its week’s end; claimed, it stays listed until its week is over', () => {
+  const read = dr.readChallenges({ data: [challenge(), weeklyCrate()] }, null, NOW);
+  assert.equal(read.daily.id, 'ch-1', 'not the daily one');
+  const w = read.extras[0];
+  assert.deepEqual([w.id, w.recurrence, w.state, w.minutes, w.threshold], ['wk-1', 'weekly', 'earning', 420, 600]);
+  assert.equal(w.endsAt, Date.parse('2026-10-26T00:00:00Z'));
+  const claimed = dr.readChallenges({ data: [challenge(), weeklyCrate({ status: 'claimed', winner: RECHARGE })] }, null, NOW);
+  assert.deepEqual(claimed.extras.map((x) => [x.id, x.state, x.winner.image]), [['wk-1', 'claimed', RECHARGE.thumbnail_url]]);
+});
+
+test('claiming the Weekly Reward keeps it on the card with its prize, says its reset, and records its name', async () => {
+  const kick = fakeKick({ challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 })], claim: () => ({ data: { reveal_type: 'instant', roulette: [], winner: RECHARGE } }) });
+  const { reward, events, stored } = setup({ kick, settings: { dailyClaim: 'self' } });
+  reward.start();
+  await settle();
+  const crate = reward.snapshot().extras[0];
+  assert.deepEqual([crate.state, crate.recurrence, crate.endsAt], ['ready', 'weekly', Date.parse('2026-10-26T00:00:00Z')]);
+  assert.equal(reward.chest().endsAt, Date.parse('2026-10-26T00:00:00Z'), 'the chests say its deadline');
+  const reel = await reward.claim('wk-1');
+  assert.deepEqual([reel.winner.image, reel.winner.type, reel.winner.rarity], [RECHARGE.thumbnail_url, null, 'epic']);
+  assert.equal(events[0].text, 'Weekly Reward: Epic reward, new to your collection', 'a prize with no word of its own: its rarity and "reward"');
+  assert.equal(stored.value.events['wk-1'].day, '2026-10-19', 'kept by its week’s first day');
+  const after = reward.snapshot().extras[0];
+  assert.deepEqual([after.state, after.won.winner.image, after.won.replay, after.endsAt], ['claimed', RECHARGE.thumbnail_url, true, Date.parse('2026-10-26T00:00:00Z')]);
+  await settle();
+  await reward.refresh();
+  assert.equal(reward.snapshot().extras[0].won.replay, true, 'Kick lists it as claimed: still there, with Replay');
+});
+
+test('a claimed event crate keeps the Weekly Reward’s claim, and the other way round', async () => {
+  const kick = fakeKick({
+    challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 }), eventCrate({ status: 'claimable', progress: 180 })],
+    claim: (id) => ({ data: { reveal_type: 'instant', roulette: [], winner: id === 'wk-1' ? RECHARGE : PRIZE } }),
+  });
+  const { reward, stored } = setup({ kick, settings: { dailyClaim: 'self' } });
+  reward.start();
+  await settle();
+  await reward.claim('wk-1');
+  await settle();
+  await reward.claim('ev-1');
+  assert.deepEqual(Object.keys(stored.value.events).sort(), ['ev-1', 'wk-1']);
+  assert.ok(reward.lastClaim('wk-1'), 'the week’s claim, a day older than the event’s');
+  assert.ok(reward.lastClaim('ev-1'));
+});
+
+test('"Before it resets" claims the Weekly Reward 15 minutes before its week ends, not before each midnight', async () => {
+  const kick = fakeKick({ challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 })], claim: () => ({ data: { reveal_type: 'instant', roulette: [], winner: RECHARGE } }) });
+  const { reward, clock, events } = setup({ kick, now: Date.parse('2026-10-20T23:50:00Z') });
+  reward.start();
+  await settle();
+  assert.equal(kick.calls.claim, 0, 'not at the daily reset');
+  clock.now = Date.parse('2026-10-25T23:46:00Z');
+  await reward.refresh();
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(kick.calls.claim, 1);
+  assert.deepEqual([events[0].crate, events[0].by], ['Weekly Reward', 'auto']);
+});
+
+test('a claim Kick answers without a prize: claimed, in History’s words, and the card shows it was', async () => {
+  const kick = fakeKick({ challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 })], claim: () => ({ data: {} }) });
+  const { reward, events } = setup({ kick, settings: { dailyClaim: 'self' } });
+  reward.start();
+  await settle();
+  const reel = await reward.claim('wk-1');
+  assert.equal(reel.winner, null);
+  assert.deepEqual([events[0].reward, events[0].text], ['Claimed', 'Weekly Reward: claimed']);
+  const after = reward.snapshot().extras[0];
+  assert.deepEqual([after.state, after.won.winner], ['claimed', null]);
+  assert.deepEqual(dr.claimText({ winner: null }), { reward: 'Claimed', text: 'Daily reward: claimed' });
+});
+
+test('the Weekly Reward refused, as Kick once did with an HTTP 500: an error, and it stays ready', async () => {
+  const kick = fakeKick({ challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 })] });
+  kick.claimDaily = async () => {
+    throw Object.assign(new Error('HTTP 500'), { status: 500, body: { data: { details: 'failed to claim challenge', type: 'INTERNAL_SERVER_ERROR' } } });
+  };
+  const { reward, events } = setup({ kick, settings: { dailyClaim: 'self' } });
+  reward.start();
+  await settle();
+  assert.deepEqual(await reward.claim('wk-1'), { error: 'Kick didn’t accept the claim. Try again in a moment.' });
+  assert.equal(reward.snapshot().extras[0].state, 'ready');
+  assert.equal(events.length, 0);
+});
