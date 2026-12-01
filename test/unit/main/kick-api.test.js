@@ -95,7 +95,9 @@ test('signing out: the pages using the login close first, then its data, cache a
 test('the daily reward’s requests: Kick’s five gamification endpoints, and a claim only by POST', async () => {
   const api = new KickApi();
   const calls = [];
+  const bodies = [];
   api.request = async (url, opts = {}) => {
+    bodies.push('body' in opts);
     calls.push([url.replace('https://web.kick.com/api/v1/gamification', '').replace('https://web.kick.com/api/v1', ''), opts.method ?? 'GET', opts.query]);
     return { data: [] };
   };
@@ -115,6 +117,7 @@ test('the daily reward’s requests: Kick’s five gamification endpoints, and a
     ['/rewards', 'GET', undefined],
     ['/challenges/ch%201/claim', 'POST', undefined],
   ]);
+  assert.equal(bodies.at(-1), false, 'the claim has no body, as kick.com’s: the Weekly Reward refused one with {} (HTTP 500)');
 });
 
 test('each request tells Settings › Developer what was asked and what came back, the answer’s text only while Developer tools are on', async () => {
