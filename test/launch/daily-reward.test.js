@@ -182,7 +182,7 @@ test('Replay plays the reel again, and Collection opens Kick’s own page', asyn
 test('the Welcome Reward gets a tab once it can be claimed, opens on it, and claims from there', async () => {
   await a.app.evaluate(() => global.pdDemo.daily({ welcome: 'claimable', winner: 'card-uncommon-1' }));
   await a.win.click(chest);
-  await until(a.win, () => document.querySelector('.dr-pop .dr-tab.on.state-ready')?.textContent.includes('Welcome Reward'), 'its tab, open');
+  await until(a.win, () => document.querySelector('.dr-pop .dr-tab.on.state-ready')?.textContent.trim() === 'Welcome', 'its tab, open: its name without "Reward"');
   assert.match(await a.win.textContent('.dr-pop .dr-subline'), /Welcome Reward/);
   await a.win.click('.dr-pop .dr-claim');
   await done(a.win);
@@ -404,6 +404,86 @@ test('the tray: an event’s crate waiting makes its chest hop; its tab opens, a
   await pop.click('[data-action="reward-back"]');
   await until(pop, () => document.querySelector('.tray-now'), 'back to farming');
   await a.demo((d) => d.daily({ event: null }));
+});
+
+// ------------------------------------------------------------------ Kick's Weekly Reward, and four crates
+
+/** Every tab's name shows whole, with no "…", and the tabs stay inside the card's top. */
+const tabsFit = (page) =>
+  page.evaluate(() => {
+    const head = document.querySelector('.dr-head.with-tabs').getBoundingClientRect();
+    const tabs = [...document.querySelectorAll('.dr-tab')];
+    return {
+      labels: tabs.map((t) => t.lastElementChild.textContent),
+      cut: tabs.filter((t) => t.lastElementChild.scrollWidth > t.lastElementChild.clientWidth + 0.5).map((t) => t.lastElementChild.textContent),
+      inside: tabs.every((t) => t.getBoundingClientRect().right <= head.right + 0.5),
+      marks: tabs.map((t) => [...t.children].filter((c) => getComputedStyle(c).display !== 'none').length > 1),
+    };
+  });
+
+test('four crates: short names that fit, the open tab alone with its chest; the Weekly Reward’s page says its week', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ minutes: 60, claimed: true, event: 180, eventName: 'Sunset Reward Case', welcome: 'claimable', weekly: 420 }));
+  await a.win.click(chest);
+  await until(a.win, () => document.querySelectorAll('.dr-pop .dr-tab').length === 4, 'four tabs');
+  const fit = await tabsFit(a.win);
+  assert.deepEqual(fit.labels.slice().sort(), ['Daily', 'Sunset', 'Weekly', 'Welcome'], 'without the words every crate’s name has');
+  assert.deepEqual(fit.cut, [], 'no name cut short');
+  assert.ok(fit.inside);
+  assert.deepEqual(
+    fit.marks,
+    await a.win.$$eval('.dr-pop .dr-tab', (els) => els.map((e) => e.classList.contains('on'))),
+    'four tabs: only the open one shows its chest',
+  );
+  assert.equal(await a.win.getAttribute('.dr-pop .dr-tab[data-id="event-demo"]', 'data-tip'), 'Sunset Reward Case: ready to claim', 'the whole name in its tooltip');
+  await a.win.click(tab('weekly-demo'));
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-earning .dr-tab.on[data-id="weekly-demo"]'), 'its page');
+  assert.match(await a.win.textContent('.dr-pop .dr-subline'), /Weekly Reward\s*Resets \w{3} /, 'its reset, with its day');
+  const text = await a.win.textContent('.dr-pop .dr-card');
+  assert.match(text, /Watched this week\s*7h 00m of 10h/);
+  assert.match(text, /10h a week/);
+  assert.equal(await a.win.evaluate(() => document.querySelector('.dr-pop').scrollHeight - document.querySelector('.dr-pop').clientHeight), 0, 'the card still fits');
+  await a.win.keyboard.press('Escape');
+});
+
+test('claiming the Weekly Reward: its prize (one with no word of its own) stays on its page until its week ends', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ weekly: 600, weeklyWinner: 'weekly-0' }));
+  await a.win.click(chest);
+  await a.win.click(tab('weekly-demo'));
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-ready'), 'ready');
+  assert.match(await a.win.textContent('.dr-pop .dr-subline'), /Claim before \w{3} /);
+  await a.win.click('.dr-pop .dr-claim');
+  await done(a.win);
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-claimed .dr-tab.on[data-id="weekly-demo"]'), 'its page, claimed');
+  const text = await a.win.textContent('.dr-pop .dr-card');
+  assert.match(text, /Streaks Recharge\s*Epic reward/);
+  assert.match(text, /Next one in \d+d/);
+  assert.match(text, /Won so far\s*1/);
+  assert.ok(
+    events().some((e) => e.type === 'daily-reward' && e.crate === 'Weekly Reward' && e.text === 'Weekly Reward: Streaks Recharge, epic reward, new to your collection'),
+    'in History, in words',
+  );
+  await a.win.keyboard.press('Escape');
+});
+
+test('the tray: a claim Kick refuses says why over its Claim, until the next click', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ weekly: 600, weeklyRefuse: true }));
+  const pop = await tray();
+  await pop.click('.tray-head .dr-chest');
+  await until(pop, () => document.querySelector('.dr-card.at-tray .dr-tab'), 'the card');
+  const fit = await tabsFit(pop);
+  assert.deepEqual([fit.cut, fit.inside], [[], true], 'four tabs fit the popover too');
+  await pop.click('.dr-tab[data-id="weekly-demo"]');
+  await until(pop, () => document.querySelector('.dr-card.at-tray.state-ready .dr-tab.on[data-id="weekly-demo"]'), 'its tab');
+  await pop.click('.dr-claim');
+  await until(pop, () => document.querySelector('.dr-claim-error'), 'why');
+  assert.match(await pop.textContent('.dr-claim-error'), /Kick didn’t accept the claim/);
+  assert.ok(await pop.evaluate(() => document.querySelector('.dr-actions').getBoundingClientRect().bottom <= innerHeight), 'the card still fits the popover');
+  assert.equal(await pop.evaluate(() => document.querySelector('.dr-claim').disabled), false, 'Claim can try again');
+  await pop.click('.dr-tab[data-id="daily-demo"]');
+  await until(pop, () => !document.querySelector('.dr-claim-error'), 'gone at the next click');
+  await pop.click('[data-action="reward-back"]');
+  await until(pop, () => document.querySelector('.tray-now'), 'back to farming');
+  await a.demo((d) => d.daily({ weekly: null, event: null, welcome: 'claimed' }));
 });
 
 test('the claim setting is in Settings › Farming, and the two notification kinds are there', async () => {

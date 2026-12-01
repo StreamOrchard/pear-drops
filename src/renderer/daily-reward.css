@@ -759,6 +759,14 @@
 .dr-tab.theme-daily {
   flex: none;
 }
+/* Four crates or more: only the open tab keeps its chest (or prize), so every name fits. */
+.dr-tabs:has(> .dr-tab:nth-child(4)) .dr-tab:not(.on) {
+  gap: 0;
+  padding: 0 10px;
+}
+.dr-tabs:has(> .dr-tab:nth-child(4)) .dr-tab:not(.on) > :not(:last-child) {
+  display: none;
+}
 .dr-tab > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1032,6 +1040,26 @@
 .dr-actions {
   display: flex;
   gap: 8px;
+}
+/* A claim that didn't go through: why, over its Claim (the tray's card, which has no toasts). */
+.dr-claim-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  color: var(--text-2);
+  font: 500 12.5px/1.35 var(--font);
+}
+.dr-claim-error .icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  color: var(--red);
 }
 .dr-actions > .btn {
   flex: 1;
