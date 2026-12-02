@@ -99,7 +99,8 @@ function readChallenge(c) {
     odds: oddsOf(c.drop_table),
     media: { idle: mediaUrl(c.animations?.idle_url, `${MEDIA}idle`), unbox: mediaUrl(c.animations?.unbox_url, `${MEDIA}unbox`) },
     ownMedia: typeof c.animations?.idle_url === 'string' && c.animations.idle_url.startsWith(MEDIA_HOST),
-    theme: themeOf(c.name, c.animations?.idle_url),
+    // The Weekly Reward is always there, so it always has its own colours, whatever its name.
+    theme: c.recurrence === 'weekly' ? 'weekly' : themeOf(c.name, c.animations?.idle_url),
     winner: c.winner ? cardOf(c.winner) : null,
     consolation: c.consolation ?? null,
   };
