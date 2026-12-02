@@ -445,6 +445,8 @@ test('four crates: short names that fit, the open tab alone with its chest; the 
   assert.equal(await a.win.getAttribute('.dr-pop .dr-tab[data-id="event-demo"]', 'data-tip'), 'Sunset Reward Case: ready to claim', 'the whole name in its tooltip');
   await a.win.click(tab('weekly-demo'));
   await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-earning .dr-tab.on[data-id="weekly-demo"]'), 'its page');
+  assert.match(await a.win.getAttribute('.dr-pop .dr-card', 'class'), /theme-weekly/, 'in its own colours');
+  assert.equal(await a.win.getAttribute('.dr-pop .dr-tab[data-id="weekly-demo"]', 'class').then((c) => /theme-weekly/.test(c)), true, 'its tab too');
   assert.match(await a.win.textContent('.dr-pop .dr-subline'), /Weekly Reward\s*Resets \w{3} /, 'its reset, with its day');
   const text = await a.win.textContent('.dr-pop .dr-card');
   assert.match(text, /Watched this week\s*7h 00m of 10h/);

@@ -847,6 +847,11 @@ test('the Weekly Reward is one of the others, with its week’s end; claimed, it
   assert.deepEqual(claimed.extras.map((x) => [x.id, x.state, x.winner.image]), [['wk-1', 'claimed', RECHARGE.thumbnail_url]]);
 });
 
+test('the Weekly Reward has its own colours, whatever its name', () => {
+  const read = dr.readChallenges({ data: [challenge(), weeklyCrate(), weeklyCrate({ id: 'wk-2', name: 'Winter Weekly Reward' })] }, null, NOW);
+  assert.deepEqual(read.extras.map((x) => x.theme), ['weekly', 'weekly'], 'not a plain event’s, nor a season’s');
+});
+
 test('claiming the Weekly Reward keeps it on the card with its prize, says its reset, and records its name', async () => {
   const kick = fakeKick({ challenges: [challenge({ status: 'claimed' }), weeklyCrate({ status: 'claimable', progress: 600 })], claim: () => ({ data: { reveal_type: 'instant', roulette: [], winner: RECHARGE } }) });
   const { reward, events, stored } = setup({ kick, settings: { dailyClaim: 'self' } });

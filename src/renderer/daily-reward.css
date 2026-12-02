@@ -647,11 +647,20 @@
 
 /* ------------------------------------------------------------- an event's crate */
 /* Kick sends no theme: daily-reward.js (main) works one out from the event's name and videos.
-   --ev and --ev-2 are its two colours; --ev-hue turns our green crate to them. */
+   --ev and --ev-2 are its two colours; --ev-hue turns our green crate to them, and --ev-body (if
+   any) turns the crate's dark body and lid back, when that turn would tint them. */
 .theme-event {
   --ev: #f7a910;
   --ev-2: #ffe08a;
   --ev-hue: -62deg;
+}
+/* Kick's Weekly Reward, which is always there: sky blue, its own whatever its name. */
+.theme-weekly {
+  --ev: #3fa9ff;
+  --ev-2: #b8e4ff;
+  --ev-hue: 108deg;
+  /* Turned this far, the crate's slate body and lid go maroon: they turn back. */
+  --ev-body: hue-rotate(-108deg);
 }
 .theme-halloween {
   --ev: #ff7a1a;
@@ -689,6 +698,9 @@
 }
 :is(.dr-chest.crate, .dr-reveal.crate) .icon.chest .t {
   fill: var(--ev-2);
+}
+:is(.dr-stage, .dr-reveal).crate .dr-crate-art :is(.crate-body > rect:first-child, .crate-lid > path:first-child) {
+  filter: var(--ev-body, none);
 }
 .dr-reveal.crate .dr-crate-art,
 .dr-reveal.crate .dr-reel-mark {
