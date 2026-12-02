@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.38 (current)
+## 0.1.39 (current)
+- The Weekly Reward has its own colour: sky blue
+
+## 0.1.38
 - The Weekly Reward's tab is always second, after the daily crate's
 
 ## 0.1.37
