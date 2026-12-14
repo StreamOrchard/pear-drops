@@ -475,13 +475,13 @@ test('claiming the Weekly Reward: its prize (one with no word of its own) stays 
   await a.win.keyboard.press('Escape');
 });
 
-test('the Weekly Reward’s strip: its last eight weeks, a box each, its prizes in their own weeks and this one (claimed just now) last', async () => {
+test('the Weekly Reward’s strip: eight boxes, filled from the left like an event’s: its prizes oldest first (this week’s, claimed just now, last), then the empty ones', async () => {
   await a.app.evaluate(() => global.pdDemo.daily({ weeklyPast: [1, 3] }));
   await a.win.click(chest);
   await a.win.click(tab('weekly-demo'));
   await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-claimed .dr-won'), 'its strip');
   const tiles = await a.win.$$eval('.dr-pop .dr-won-tile', (els) => els.map((e) => !e.classList.contains('open')));
-  assert.deepEqual(tiles, [false, false, false, false, true, false, true, true], 'three and one weeks ago, and this one');
+  assert.deepEqual(tiles, [true, true, true, false, false, false, false, false], 'three and one weeks ago, and this one, then the weeks to come');
   assert.match(await a.win.textContent('.dr-pop .dr-won'), /Won so far\s*3/);
   const sizes = await a.win.$$eval('.dr-pop .dr-won-tile', (els) => els.map((e) => `${e.offsetWidth}x${e.offsetHeight}`));
   assert.equal(new Set(sizes).size, 1, `every box the same: ${sizes}`);

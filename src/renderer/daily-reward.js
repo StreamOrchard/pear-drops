@@ -366,26 +366,8 @@ function prizeLine(won) {
   return w.name ? `<b>${esc(w.name)}</b><span>${cardKind(w)}</span>${status}` : `<b>${cardKind(w)}</b>${status}`;
 }
 
-/** The Weekly Reward's strip: its last eight weeks. */
+/** The Weekly Reward's strip: a slot a week, its last eight. */
 const WEEKS_SHOWN = 8;
-const WEEK = 7 * 86_400_000;
-
-/**
- * The Weekly Reward's last eight weeks, oldest first, this one last: each week's prize, or null
- * for a week it gave nothing. Its weeks end at its reset (endsAt); without one, its prizes in a row.
- */
-function weekSlots(prizes, endsAt) {
-  const slots = Array(WEEKS_SHOWN).fill(null);
-  if (!endsAt) {
-    prizes.slice(0, WEEKS_SHOWN).forEach((p, i) => (slots[WEEKS_SHOWN - 1 - i] = p));
-    return slots;
-  }
-  for (const p of prizes) {
-    const i = WEEKS_SHOWN - 1 - Math.floor((endsAt - 1 - (p.at ?? endsAt - 1)) / WEEK);
-    if (i >= 0 && i < WEEKS_SHOWN && !slots[i]) slots[i] = p; // newest first: a week keeps its newest
-  }
-  return slots;
-}
 
 /**
  * The prizes an event has given, a slot a day: in the order they were won (the newest that fit),
@@ -396,13 +378,10 @@ function prizeStrip(e, where) {
   // The tray's 8 slots are narrow: "Yesterday" is its day's name there (its tooltip still says it).
   const label = (t) => (where === 'tray' && fmtWonDay(t) === 'Yesterday' ? new Date(t).toLocaleDateString([], { weekday: 'short' }) : fmtWonDay(t));
   if (!prizes.length) return '';
-  const weekly = e.recurrence === 'weekly';
-  const slots = weekly ? WEEKS_SHOWN : Math.max(1, Math.min(e.days ?? prizes.length, 8));
-  const shown = weekly ? weekSlots(prizes, e.endsAt) : prizes.slice(0, slots).reverse(); // e.prizes is newest first
+  const slots = e.recurrence === 'weekly' ? WEEKS_SHOWN : Math.max(1, Math.min(e.days ?? prizes.length, 8));
+  const shown = prizes.slice(0, slots).reverse(); // e.prizes is newest first
   const tiles = shown.map((p) =>
-    !p
-      ? '<span class="dr-won-tile open"></span>'
-      : p.xp
+    p.xp
       ? `<span class="dr-won-tile xp" data-tip="${esc(`+${fmtLeft(p.xp)} watch time · ${fmtWonDay(p.at)}`)}">+${p.xp < 60 ? `${p.xp}m` : `${Math.round(p.xp / 60)}h`}<small>${label(p.at)}</small></span>`
       : `<span class="dr-won-tile r-${esc(p.rarity)}" data-tip="${esc([p.name, cardKind(p), fmtWonDay(p.at)].filter(Boolean).join(' · '))}">${img(p.image, '', p.name || cardKind(p))}<small>${label(p.at)}</small></span>`,
   );
