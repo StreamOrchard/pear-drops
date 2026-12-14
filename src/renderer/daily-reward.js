@@ -368,6 +368,23 @@ function prizeLine(won) {
 
 /** The Weekly Reward's strip: a slot a week, its last eight. */
 const WEEKS_SHOWN = 8;
+const WEEK = 7 * 86_400_000;
+
+/**
+ * The Weekly Reward's weeks, from the left: the oldest week (of the last eight) that gave a prize
+ * first, a week a slot, so a missed week is an empty one, then the weeks still to come. Its weeks
+ * end at its reset (endsAt); without one, its prizes in a row.
+ */
+function weekSlots(prizes, endsAt) {
+  if (!endsAt) return prizes.slice(0, WEEKS_SHOWN).reverse();
+  const byAgo = new Map(); // weeks ago (0: this one) -> its prize, the newest if more than one
+  for (const p of prizes) {
+    const ago = Math.max(0, Math.floor((endsAt - 1 - (p.at ?? endsAt - 1)) / WEEK));
+    if (ago < WEEKS_SHOWN && !byAgo.has(ago)) byAgo.set(ago, p); // e.prizes is newest first
+  }
+  const oldest = Math.max(0, ...byAgo.keys());
+  return Array.from({ length: WEEKS_SHOWN }, (_, i) => byAgo.get(oldest - i) ?? null);
+}
 
 /**
  * The prizes an event has given, a slot a day: in the order they were won (the newest that fit),
@@ -379,9 +396,11 @@ function prizeStrip(e, where) {
   const label = (t) => (where === 'tray' && fmtWonDay(t) === 'Yesterday' ? new Date(t).toLocaleDateString([], { weekday: 'short' }) : fmtWonDay(t));
   if (!prizes.length) return '';
   const slots = e.recurrence === 'weekly' ? WEEKS_SHOWN : Math.max(1, Math.min(e.days ?? prizes.length, 8));
-  const shown = prizes.slice(0, slots).reverse(); // e.prizes is newest first
+  const shown = e.recurrence === 'weekly' ? weekSlots(prizes, e.endsAt) : prizes.slice(0, slots).reverse(); // e.prizes is newest first
   const tiles = shown.map((p) =>
-    p.xp
+    !p
+      ? '<span class="dr-won-tile open"></span>'
+      : p.xp
       ? `<span class="dr-won-tile xp" data-tip="${esc(`+${fmtLeft(p.xp)} watch time · ${fmtWonDay(p.at)}`)}">+${p.xp < 60 ? `${p.xp}m` : `${Math.round(p.xp / 60)}h`}<small>${label(p.at)}</small></span>`
       : `<span class="dr-won-tile r-${esc(p.rarity)}" data-tip="${esc([p.name, cardKind(p), fmtWonDay(p.at)].filter(Boolean).join(' · '))}">${img(p.image, '', p.name || cardKind(p))}<small>${label(p.at)}</small></span>`,
   );
