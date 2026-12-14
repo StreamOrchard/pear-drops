@@ -607,15 +607,16 @@ function setupDemo() {
      * 'prize-0' to 'prize-4', 'gift-0' to 'gift-4', or 'xp' for watch time), how many earlier days
      * it gave a prize on (eventPast), and how many days it runs (eventDays). The Weekly Reward: its
      * minutes of 600 (600 makes it ready) or null for none, the prize its claim gives (weeklyWinner:
-     * 'weekly-0', a streak recharge, or 'weekly-1'), and whether Kick refuses its claim
-     * (weeklyRefuse). Then the app asks the stand-in again.
+     * 'weekly-0', a streak recharge, or 'weekly-1'), whether Kick refuses its claim
+     * (weeklyRefuse), and the earlier weeks it gave a prize in (weeklyPast: [1, 3], weeks ago). Then the app asks the stand-in again.
      */
-    daily: async ({ minutes, claimed = false, winner, streak, welcome, event, eventName = 'Harvest Moon', eventWinner, eventPast, eventDays, weekly, weeklyWinner, weeklyRefuse } = {}) => {
+    daily: async ({ minutes, claimed = false, winner, streak, welcome, event, eventName = 'Harvest Moon', eventWinner, eventPast, eventDays, weekly, weeklyWinner, weeklyRefuse, weeklyPast } = {}) => {
       const d = demo.api.daily;
       if (weekly === null) demo.api.weekly = null;
       else if (weekly !== undefined) Object.assign((demo.api.weekly ??= { id: 'weekly-demo' }), { minutes: weekly, status: weekly >= 600 ? 'claimable' : 'in_progress', won: null });
       if (demo.api.weekly && weeklyWinner !== undefined) demo.api.weekly.nextWinner = weeklyWinner;
       if (demo.api.weekly && weeklyRefuse !== undefined) demo.api.weekly.refuse = weeklyRefuse;
+      if (weeklyPast !== undefined) demo.api.pastWeeklyPrizes(weeklyPast);
       if (event === null) demo.api.event = null;
       else if (event !== undefined) {
         const e = (demo.api.event ??= { id: 'event-demo', minutes: 0, status: 'in_progress' });
