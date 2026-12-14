@@ -475,6 +475,21 @@ test('claiming the Weekly Reward: its prize (one with no word of its own) stays 
   await a.win.keyboard.press('Escape');
 });
 
+test('the Weekly Reward’s strip: its last eight weeks, a box each, its prizes in their own weeks and this one (claimed just now) last', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ weeklyPast: [1, 3] }));
+  await a.win.click(chest);
+  await a.win.click(tab('weekly-demo'));
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-claimed .dr-won'), 'its strip');
+  const tiles = await a.win.$$eval('.dr-pop .dr-won-tile', (els) => els.map((e) => !e.classList.contains('open')));
+  assert.deepEqual(tiles, [false, false, false, false, true, false, true, true], 'three and one weeks ago, and this one');
+  assert.match(await a.win.textContent('.dr-pop .dr-won'), /Won so far\s*3/);
+  const sizes = await a.win.$$eval('.dr-pop .dr-won-tile', (els) => els.map((e) => `${e.offsetWidth}x${e.offsetHeight}`));
+  assert.equal(new Set(sizes).size, 1, `every box the same: ${sizes}`);
+  assert.equal(await a.win.evaluate(() => document.querySelector('.dr-pop').scrollHeight - document.querySelector('.dr-pop').clientHeight), 0, 'the card still fits');
+  await a.win.keyboard.press('Escape');
+  await a.demo((d) => d.daily({ weeklyPast: [] }));
+});
+
 test('the tray: a claim Kick refuses says why over its Claim, until the next click', async () => {
   await a.app.evaluate(() => global.pdDemo.daily({ weekly: 600, weeklyRefuse: true }));
   const pop = await tray();

@@ -606,6 +606,13 @@ class DemoApi {
     for (let i = n; i >= 1; i -= 1) this.addPrize(pool[(i * 3) % pool.length], e.name, Date.now() - i * 86_400_000);
   }
 
+  /** The Weekly Reward's earlier weeks: a prize won in each of those `weeksAgo` (1: last week's). */
+  pastWeeklyPrizes(weeksAgo) {
+    const now = Date.now();
+    this.inventory = this.inventory.filter((p) => p.source_label !== 'Weekly Reward');
+    for (const w of weeksAgo) this.addPrize(WEEKLY_PRIZES[w % WEEKLY_PRIZES.length], 'Weekly Reward', now - w * 7 * 86_400_000);
+  }
+
   /** The stand-in claim: Kick's reel (its 24 tiles), a winner picked by the odds, a duplicate's level progress. */
   async claimDaily(id) {
     if (this.event && id === this.event.id) return this.claimEvent();
