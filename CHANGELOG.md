@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.39 (current)
+## 0.1.40 (current)
+- The Weekly Reward's strip shows eight weeks, from the left, a missed week an empty box
+
+## 0.1.39
 - The Weekly Reward has its own colour: sky blue
 
 ## 0.1.38
