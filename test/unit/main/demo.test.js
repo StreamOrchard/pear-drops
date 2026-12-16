@@ -193,6 +193,20 @@ test('the stand-in Weekly Reward: a week from Monday, filled by watching, refusi
   assert.equal((await api.claimDaily('weekly-demo')).data.winner.type, 'emote');
 });
 
+test('the stand-in Weekly Reward’s earlier weeks: a prize in each week asked for, a week apart, set again on each call', async () => {
+  const { api } = createDemo();
+  api.loggedIn = true;
+  api.pastWeeklyPrizes([1, 3]);
+  api.pastWeeklyPrizes([2, 4]);
+  const list = (await api.rewards()).data.rewards;
+  assert.deepEqual(list.map((r) => [r.reward_id, r.source_label]), [
+    ['weekly-0', 'Weekly Reward'],
+    ['weekly-0', 'Weekly Reward'],
+  ]);
+  const at = (r) => parseInt(r.id.replace(/-/g, '').slice(0, 12), 16);
+  assert.ok(Math.abs(at(list[0]) - at(list[1]) - 14 * 86_400_000) < 1000, 'two weeks apart');
+});
+
 test('the stand-in rewards list names each event prize won, by event and day; a winter event has its own; watch time on request', async () => {
   const { api } = createDemo();
   await assert.rejects(api.rewards(), { status: 401 });
