@@ -651,7 +651,7 @@ class DemoApi {
     e.status = 'claimed';
     if (e.nextWinner === 'xp') {
       e.nextWinner = null;
-      e.won = { id: 'watch-time', rarity: 'common', card_url: '', thumbnail_url: '', watch_time: { watch_time_minutes: 30, next_level_badge: { metadata: { level: this.levelData.level + 1 } } } };
+      e.won = { id: 'watch-time', rarity: 'common', card_url: '', thumbnail_url: '', watch_time: { watch_time_minutes: e.xpMinutes ?? 30, next_level_badge: { metadata: { level: this.levelData.level + 1 } } } };
       return { data: { reveal_type: 'instant', roulette: [], winner: e.won, consolation: null }, message: 'success' };
     }
     e.won = this.pickPrize();
