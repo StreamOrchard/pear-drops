@@ -604,13 +604,14 @@ function setupDemo() {
      * 'claimed', the card the next claim wins, the streak, and an event's crate: its minutes of 180
      * (180 makes it ready), 'claimed' (on kick.com: its prize, with nothing to replay), or null for
      * none; its name (a winter one gets winter prizes), the prize its claim gives (eventWinner:
-     * 'prize-0' to 'prize-4', 'gift-0' to 'gift-4', or 'xp' for watch time), how many earlier days
+     * 'prize-0' to 'prize-4', 'gift-0' to 'gift-4', or 'xp' for watch time: eventXp minutes of it, 30 if
+     * not given), how many earlier days
      * it gave a prize on (eventPast), and how many days it runs (eventDays). The Weekly Reward: its
      * minutes of 600 (600 makes it ready) or null for none, the prize its claim gives (weeklyWinner:
      * 'weekly-0', a streak recharge, or 'weekly-1'), whether Kick refuses its claim
      * (weeklyRefuse), and the earlier weeks it gave a prize in (weeklyPast: [1, 3], weeks ago). Then the app asks the stand-in again.
      */
-    daily: async ({ minutes, claimed = false, winner, streak, welcome, event, eventName = 'Harvest Moon', eventWinner, eventPast, eventDays, weekly, weeklyWinner, weeklyRefuse, weeklyPast } = {}) => {
+    daily: async ({ minutes, claimed = false, winner, streak, welcome, event, eventName = 'Harvest Moon', eventWinner, eventXp, eventPast, eventDays, weekly, weeklyWinner, weeklyRefuse, weeklyPast } = {}) => {
       const d = demo.api.daily;
       if (weekly === null) demo.api.weekly = null;
       else if (weekly !== undefined) Object.assign((demo.api.weekly ??= { id: 'weekly-demo' }), { minutes: weekly, status: weekly >= 600 ? 'claimable' : 'in_progress', won: null });
@@ -622,6 +623,7 @@ function setupDemo() {
         const e = (demo.api.event ??= { id: 'event-demo', minutes: 0, status: 'in_progress' });
         e.name = eventName;
         if (eventWinner !== undefined) e.nextWinner = eventWinner;
+        if (eventXp !== undefined) e.xpMinutes = eventXp;
         if (event === 'claimed') {
           Object.assign(e, { minutes: 180, status: 'claimable' });
           demo.api.claimEvent();

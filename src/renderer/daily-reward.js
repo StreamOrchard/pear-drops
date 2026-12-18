@@ -245,6 +245,9 @@ function crateTabs(crates, active) {
 /** A day's watch time as people say it: "3h", "1h 30m", "60 min". */
 const fmtHours = (minutes) => (minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60}h` : fmtLeft(minutes));
 
+/** Watch time on a strip's narrow tile, every minute kept: "30m", "2h", "1h30". */
+const fmtTile = (minutes) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? String(minutes % 60).padStart(2, '0') : ''}`);
+
 /** "36 min", or "1h 08m" for an event's longer wait. */
 const fmtLeft = (minutes) => (minutes < 60 ? `${minutes} min` : fmtDur(minutes * MIN));
 
@@ -401,7 +404,7 @@ function prizeStrip(e, where) {
     !p
       ? '<span class="dr-won-tile open"></span>'
       : p.xp
-      ? `<span class="dr-won-tile xp" data-tip="${esc(`+${fmtLeft(p.xp)} watch time · ${fmtWonDay(p.at)}`)}">+${p.xp < 60 ? `${p.xp}m` : `${Math.round(p.xp / 60)}h`}<small>${label(p.at)}</small></span>`
+      ? `<span class="dr-won-tile xp" data-tip="${esc(`+${fmtLeft(p.xp)} watch time · ${fmtWonDay(p.at)}`)}">+${fmtTile(p.xp)}<small>${label(p.at)}</small></span>`
       : `<span class="dr-won-tile r-${esc(p.rarity)}" data-tip="${esc([p.name, cardKind(p), fmtWonDay(p.at)].filter(Boolean).join(' · '))}">${img(p.image, '', p.name || cardKind(p))}<small>${label(p.at)}</small></span>`,
   );
   const empty = '<span class="dr-won-tile open"></span>'.repeat(Math.max(0, slots - shown.length));

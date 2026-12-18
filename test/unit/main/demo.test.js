@@ -230,6 +230,8 @@ test('the stand-in rewards list names each event prize won, by event and day; a 
   const { data } = await api.claimDaily('event-demo');
   assert.deepEqual([data.winner.watch_time.watch_time_minutes, data.winner.watch_time.next_level_badge.metadata.level], [30, 43]);
   assert.equal((await api.rewards()).data.rewards.length, 4, 'watch time isn’t a reward in the list');
+  api.event = { id: 'event-demo', name: 'Winter Wonderland', minutes: 180, status: 'claimable', nextWinner: 'xp', xpMinutes: 90 };
+  assert.equal((await api.claimDaily('event-demo')).data.winner.watch_time.watch_time_minutes, 90, 'as many minutes as a test asks for');
 });
 
 test('the stand-in tells Settings › Developer about each call as Kick’s would be asked, and a test can fail the next one', async () => {

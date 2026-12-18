@@ -374,6 +374,20 @@ test('a crate that gives watch time: the reveal and its page say how much, towar
   await a.win.keyboard.press('Escape');
 });
 
+test('watch time that isn’t whole hours keeps its minutes on the strip’s tile: 1h 30m is +1h30, not +2h', async () => {
+  await a.app.evaluate(() => global.pdDemo.daily({ event: 180, eventName: 'Winter Wonderland', eventWinner: 'xp', eventXp: 90 }));
+  await a.win.click(chest);
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-ready'), 'its page');
+  await a.win.click('.dr-pop .dr-claim');
+  await done(a.win);
+  await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-claimed'), 'its page, claimed');
+  assert.match(await a.win.textContent('.dr-pop .dr-stage'), /\+1h 30m\s*watch time/);
+  const tile = a.win.locator('.dr-pop .dr-won-tile.xp').last(); // the newest day
+  assert.equal(await tile.evaluate((t) => t.firstChild.textContent), '+1h30');
+  assert.equal(await tile.getAttribute('data-tip'), '+1h 30m watch time · Today');
+  await a.win.keyboard.press('Escape');
+});
+
 test('the tray: an event’s crate waiting makes its chest hop; its tab opens, and claims with the reveal right there', async () => {
   await a.app.evaluate(() => global.pdDemo.daily({ event: 180, eventName: 'Holiday Cheer', eventWinner: 'gift-4', eventPast: 3, eventDays: 8 }));
   const pop = await tray();
