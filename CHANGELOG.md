@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.41 (current)
+## 0.1.42 (current)
+- A step-by-step guide links Stream Multiview after you sign in
+
+## 0.1.41
 - An event's strip keeps a day's watch-time minutes: 1h 30m shows as +1h30, not +2h
 
 ## 0.1.40
