@@ -18,12 +18,12 @@ test('a bundle id from an Info.plist', () => {
 test('macOS: the app in an Applications folder, when its bundle id matches', async () => {
   const app = '/Applications/Stream Multiview.app';
   const runs = [];
-  const l = createLauncher({ platform: 'darwin', home: '/Users/pat', ...disk({ [app]: '', [path.join(app, 'Contents', 'Info.plist')]: plist(MV.id) }), run: async (...a) => (runs.push(a), '') });
+  const l = createLauncher({ platform: 'darwin', home: '/Users/pat', ...disk({ [app]: '', [path.posix.join(app, 'Contents', 'Info.plist')]: plist(MV.id) }), run: async (...a) => (runs.push(a), '') });
   assert.equal(await l.find(MV), app);
   assert.equal(runs.length, 0, 'no Spotlight needed');
   // The user's own Applications folder.
   const mine = '/Users/pat/Applications/Stream Multiview.app';
-  assert.equal(await createLauncher({ platform: 'darwin', home: '/Users/pat', ...disk({ [mine]: '', [path.join(mine, 'Contents', 'Info.plist')]: plist(MV.id) }), run: async () => '' }).find(MV), mine);
+  assert.equal(await createLauncher({ platform: 'darwin', home: '/Users/pat', ...disk({ [mine]: '', [path.posix.join(mine, 'Contents', 'Info.plist')]: plist(MV.id) }), run: async () => '' }).find(MV), mine);
 });
 
 test('macOS: another app by that name isn’t it; Spotlight finds it elsewhere by its bundle id', async () => {
@@ -33,7 +33,7 @@ test('macOS: another app by that name isn’t it; Spotlight finds it elsewhere b
   const l = createLauncher({
     platform: 'darwin',
     home: '/Users/pat',
-    ...disk({ [other]: '', [path.join(other, 'Contents', 'Info.plist')]: plist('com.someone.else'), [moved]: '', [path.join(moved, 'Contents', 'Info.plist')]: plist(MV.id) }),
+    ...disk({ [other]: '', [path.posix.join(other, 'Contents', 'Info.plist')]: plist('com.someone.else'), [moved]: '', [path.posix.join(moved, 'Contents', 'Info.plist')]: plist(MV.id) }),
     run: async (cmd, args) => (runs.push([cmd, ...args]), `/gone/Old.app\n/Users/pat/notes.txt\n${moved}\n`),
   });
   assert.equal(await l.find(MV), moved);
@@ -47,7 +47,7 @@ test('macOS: another app by that name isn’t it; Spotlight finds it elsewhere b
 test('macOS: a copy from before a rename (Grapevine’s formerIds) is found too', async () => {
   const moved = { id: 'com.streamorchard.streammultiview', formerIds: ['com.glowingpear.streammultiview', "bad' || x"], name: 'Stream Multiview' };
   const app = '/Applications/Stream Multiview.app';
-  const old = disk({ [app]: '', [path.join(app, 'Contents', 'Info.plist')]: plist('com.glowingpear.streammultiview') });
+  const old = disk({ [app]: '', [path.posix.join(app, 'Contents', 'Info.plist')]: plist('com.glowingpear.streammultiview') });
   assert.equal(await createLauncher({ platform: 'darwin', home: '/h', ...old, run: async () => '' }).find(moved), app);
   // Spotlight is asked for each, the bad one left out.
   const runs = [];
@@ -90,7 +90,7 @@ test('a look is good for a minute', async () => {
 
 test('opening: it, or why not, and a fresh look after a failure', async () => {
   const app = '/Applications/Stream Multiview.app';
-  const files = { [app]: '', [path.join(app, 'Contents', 'Info.plist')]: plist(MV.id) };
+  const files = { [app]: '', [path.posix.join(app, 'Contents', 'Info.plist')]: plist(MV.id) };
   const opened = [];
   let answer = '';
   const l = createLauncher({ platform: 'darwin', home: '/h', ...disk(files), run: async () => '', openPath: async (f) => (opened.push(f), answer) });

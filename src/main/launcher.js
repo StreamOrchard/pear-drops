@@ -45,14 +45,15 @@ function createLauncher({
 
   const isApp = (dir, ids) => {
     try {
-      return exists(dir) && ids.includes(bundleId(read(path.join(dir, 'Contents', 'Info.plist'))));
+      return exists(dir) && ids.includes(bundleId(read(path.posix.join(dir, 'Contents', 'Info.plist'))));
     } catch {
       return false;
     }
   };
 
   async function mac(app, ids) {
-    const named = [path.join('/Applications', `${app.name}.app`), path.join(home, 'Applications', `${app.name}.app`)];
+    // macOS paths, whatever system this runs on (its tests run everywhere).
+    const named = [path.posix.join('/Applications', `${app.name}.app`), path.posix.join(home, 'Applications', `${app.name}.app`)];
     const here = named.find((dir) => isApp(dir, ids));
     if (here) return here;
     // Somewhere else (renamed, another folder): Spotlight knows it by its bundle id.
