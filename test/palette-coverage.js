@@ -31,6 +31,7 @@ const INDIRECT = {
   'update-chip': 'Install the update, Restart to update and Settings › Updates',
   show: 'the tray popover’s Open Pear Drops: the box is in that window',
   quit: 'Quit Pear Drops (window.pd.quit, from the dashboard)',
+  'guide-settings': 'the link guide’s Connected apps: Settings › Connected apps (openSettings)',
   'recent-clear': 'Clear recent (palette.askClear: the box asks in its Recent heading, as Settings asks in its place)',
 };
 
@@ -49,6 +50,8 @@ const LEFT_OUT = {
   'dev-why-step': 'steps to the drop before or after in Why isn’t this farming?, inside the dialog',
   'dev-warn-ok': 'Developer tools’ warning has to be read on its page first',
   'dev-warn-cancel': 'Developer tools’ warning has to be read on its page first',
+  'guide-close': 'closes the link guide (Not now, I’ll finish later, Go to the dashboard): Esc does that',
+  'guide-dismiss': 'closes the dashboard’s Link notice: its Link them is a command (Link …)',
   'recent-forget': 'removes one entry: a row of a list, and Del does it in the box',
   'recent-keep': 'answers Clear all’s question (Esc in the box)',
   'recent-clear-yes': 'answers Clear all’s question (Enter in the box)',
@@ -83,6 +86,7 @@ const OTHER_SETTINGS = {
   categoryOrder: 'a drop’s Farm it first, Move up and Move down',
   disabledCategories: 'a drop’s Switch it off / on, and Farm this drop',
   developerToolsWarned: 'not a choice: whether the Developer tools warning was read',
+  linkGuide: 'not a choice: which apps the link guide was offered for',
   knownRows: 'not a choice: the queue’s rows seen so far',
   window: 'not a choice: the window’s place, remembered',
 };

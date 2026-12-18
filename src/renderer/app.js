@@ -1,4 +1,4 @@
-/* global chestMark, fillingCrates, commands, palette, initPalette, initPaletteItems, developerPane, developerActions, fitDeveloper, devMenuButton, placeDevMenu, dev, whyModal, loadWhy, rowArt, rowImage, channelNames, rewardChest, rewardCard, playReveal, endReveal, revealDone, revealFor, openTab, activityPane, activityActions, act, fitActivity, closeActivity, previewAttrs, updatesPane, updateChip, whatsNewModal, updateActions, initUpdates, renderHistory, loadHistory, historyActions, hist, icon, brandMark, progressRing, progressChart, heartbeatStrip, sparkBars, MIN, $, esc, fmtDur, fmtMin, fmtClock, fmtAgo, fmtCount, fmtEnds, fmtEta, fmtFinish, popupWall, streamHealth, streamNotice, setHTML, widthOf, img, applyFont */
+/* global chestMark, fillingCrates, commands, palette, initPalette, initPaletteItems, developerPane, developerActions, fitDeveloper, devMenuButton, placeDevMenu, dev, whyModal, loadWhy, rowArt, rowImage, channelNames, rewardChest, rewardCard, playReveal, endReveal, revealDone, revealFor, openTab, activityPane, activityActions, act, fitActivity, closeActivity, previewAttrs, updatesPane, updateChip, whatsNewModal, updateActions, initUpdates, renderHistory, loadHistory, historyActions, hist, icon, brandMark, progressRing, progressChart, heartbeatStrip, sparkBars, MIN, $, esc, fmtDur, fmtMin, fmtClock, fmtAgo, fmtCount, fmtEnds, fmtEta, fmtFinish, popupWall, streamHealth, streamNotice, setHTML, widthOf, img, applyFont, guide, guidePeer, guideOffer, openGuide, closeGuide, rememberGuide, offerGuide, followGuide, renderGuide */
 
 let state = null;
 const ui = {
@@ -189,6 +189,19 @@ function searchButton() {
 
 function renderBanner() {
   const f = farm();
+  const offer = !f?.conflict && guideOffer();
+  if (offer) loadAppIcons();
+  if (offer)
+    return setHTML(
+      $('#banner'),
+      `<div class="banner link-offer">
+        <div class="icon-wrap">${ui.appIcons?.[offer.id] ? `<img src="${ui.appIcons[offer.id]}" alt="" />` : icon('link')}</div>
+        <div class="text"><b>${esc(offer.name)} is on this computer</b>
+        <span>Link it with Pear Drops so your drop credit stays here, and your farming shows in its toolbar.</span></div>
+        <button class="btn sm primary" data-action="link-guide" data-id="${esc(offer.id)}">${icon('link')} Link them</button>
+        <button class="btn sm icon-only ghost" data-action="guide-dismiss" data-id="${esc(offer.id)}" data-tip="Not now">${icon('x')}</button>
+      </div>`,
+    );
   if (!f?.conflict) return setHTML($('#banner'), '');
   // A linked Stream Multiview whose Kick players are signed in is the likely culprit: say so.
   const linked = signedInPlayers(state.connected);
@@ -1410,15 +1423,19 @@ const SETTINGS_TABS = [
  */
 // What each capability the apps share is, in a line: [icon, what, more], and the whole sentence for
 // its tooltip. The card lists them by direction, one line each, so a new one adds a line, not a tile.
+// `guide`: what it does for you, as the link guide (link-guide.js) says it: [icon, title, sentence].
 const CAPABILITIES = {
   'drops.farming': {
     out: ['pulse', 'What you’re farming', 'progress', 'So its Kick players can leave the drop credit here, and it can show your progress.'],
+    guide: ['pulse', 'Your farming in its toolbar', 'The stream, the drop and when the next reward unlocks, a click away.'],
   },
   'rewards.daily': {
     out: ['chest', 'Your daily reward', 'the chest', 'So it can show Kick’s daily reward chest, and bring Pear Drops forward to claim it.'],
+    guide: ['chest', 'The daily chest there too', 'Watch Kick’s daily reward fill, and click the chest to claim it here.'],
   },
   players: {
     in: ['users', 'Its Kick players', 'signed in or not', 'Whether its Kick players are signed in right now.'],
+    guide: ['target', 'The drop credit stays here', 'While Pear Drops farms, its Kick players sign out, so Kick credits your drop.'],
     status: (p, name, farming) => {
       const k = p.heard['players.changed']?.platforms?.kick;
       if (!k) return [`Linked. Waiting to hear about ${name}’s players.`, ''];
@@ -1439,6 +1456,19 @@ const signedInPlayers = (c) =>
     return k?.signedIn && k.open?.length;
   });
 
+/** Every known app's logo (connected.js icons()), fetched once. */
+function loadAppIcons() {
+  if (ui.appIcons) return;
+  ui.appIcons = {};
+  window.pd.connected
+    .icons()
+    .then((icons) => {
+      ui.appIcons = icons;
+      render();
+    })
+    .catch(() => {});
+}
+
 /**
  * Settings › Connected apps: one card per app Pear Drops can link with (connected.js), with its
  * logo, what it is, where to get it, its Connect switch, what the two apps share, and how it's going.
@@ -1446,16 +1476,7 @@ const signedInPlayers = (c) =>
 function connectedPane() {
   const c = state.connected;
   if (act.app) return activityPane(c?.peers?.find((p) => p.id === act.app));
-  if (!ui.appIcons) {
-    ui.appIcons = {};
-    window.pd.connected
-      .icons()
-      .then((icons) => {
-        ui.appIcons = icons;
-        render();
-      })
-      .catch(() => {});
-  }
+  loadAppIcons();
   const farming = farm()?.current;
   const card = (p) => {
     const name = esc(p.name);
@@ -1525,6 +1546,8 @@ function connectedPane() {
       : '';
     // Every message between the two this run (activity.js).
     const activity = p.enabled ? `<button class="btn sm" data-action="act-open-app" data-id="${esc(p.id)}">${icon('list')} Activity</button>` : '';
+    // Not linked yet: the link guide walks through it, a step at a time (link-guide.js).
+    if (!notInstalled && (p.status === 'off' || p.status === 'waiting')) action = `<button class="btn sm primary" data-action="link-guide" data-id="${esc(p.id)}">${icon('sparkle')} Guide me</button>`;
     const paired = p.pairedAt ? `<span class="app-paired">Paired ${new Date(p.pairedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>` : '';
     return `<div class="app-card ${p.status}">
       <div class="app-head">
@@ -1900,12 +1923,22 @@ function render({ tick = false } = {}) {
   commands.remembering(state.settings?.searchRecent !== false);
   if (state.settings?.searchBox === false) palette.close(false);
   const signedIn = state.auth.status === 'signed-in';
+  if (signedIn) offerGuide();
+  if (!signedIn) guide.app = null;
+  const guiding = signedIn && !!guidePeer();
   $('#welcome').hidden = signedIn;
-  $('#app').hidden = !signedIn;
-  if (!signedIn) {
+  $('#guide').hidden = !guiding;
+  $('#app').hidden = !signedIn || guiding;
+  if (!signedIn || guiding) {
     window.pd.setPlayerBounds(null);
     lastBounds = '';
-    renderWelcome();
+    if (!signedIn) return renderWelcome();
+    loadAppIcons();
+    followGuide();
+    renderGuide();
+    renderModal();
+    checkToasts();
+    palette.refresh();
     return;
   }
   ui.playerOpen = state.settings.playerOpen !== false;
@@ -2116,6 +2149,40 @@ const actions = {
     ui.settingsTab = 'apps';
     openModal('settings');
   },
+  // The link guide (link-guide.js): open it on an app (the first one installed and not linked, from
+  // the search box), link from it, and close it.
+  'link-guide': (el) => openGuide(el.dataset.id || guideOffer({ any: true })?.id),
+  'guide-link': () => {
+    const p = guidePeer();
+    if (!p) return;
+    guide.phase = 'steps';
+    if (!p.enabled) window.pd.connected.set(p.id, true);
+    render();
+  },
+  'guide-test': () => {
+    guide.test = null;
+    render();
+  },
+  'guide-close': () => closeGuide(),
+  // Brings the other app to the front (launcher.js), for the steps that happen in it.
+  'guide-open-app': (el) => {
+    const id = el.dataset.id || guide.app;
+    window.pd.connected
+      .open(id)
+      .catch(() => ({ ok: false }))
+      .then((r) => {
+        if (!r?.ok && guide.app === id) guide.canOpen = false;
+        render();
+      });
+  },
+  'guide-settings': () => {
+    closeGuide();
+    actions['open-connected-apps']();
+  },
+  'guide-dismiss': (el) => {
+    rememberGuide(el.dataset.id, 'dismissed');
+    render();
+  },
   'recent-forget': (el) => {
     commands.forget(el.dataset.id);
     render();
@@ -2309,6 +2376,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && ui.rewardOpen && !ui.modal) return ui.revealing ? revealDone() : openReward(false);
   if (event.key === 'Escape' && ui.modal === 'settings' && ui.settingsTab === 'apps' && act.app) closeActivity();
   else if (event.key === 'Escape' && ui.modal) closeModal();
+  else if (event.key === 'Escape' && guide.app && !palette.isOpen?.()) closeGuide();
 });
 
 new ResizeObserver(() => syncPlayerBounds()).observe($('#player-slot'));
@@ -2336,6 +2404,8 @@ palette.lock(() => {
 // A Recent row removed, or all of them, in the box: Settings › Search box keeps up.
 window.addEventListener('palette-recent', () => render());
 window.pd.onState((next) => {
+  // Signed in just now (not a launch that was signed in already): the link guide may offer itself.
+  if (['signed-out', 'signing-in'].includes(state?.auth?.status) && next.auth?.status === 'signed-in') ui.freshSignIn = true;
   state = next;
   render();
   // Why isn't this farming? follows what the farmer does while it's open.

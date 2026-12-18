@@ -15,7 +15,8 @@ const { History } = require('./history');
 const { openDb, OLD_FILES } = require('./db');
 const { Backups, EVERY, KEEP } = require('./backups');
 const { Updates, parseChangelog } = require('./updates');
-const { Connected } = require('./connected');
+const { Connected, APP_ID } = require('./connected');
+const { createLauncher } = require('./launcher');
 const { DailyReward, CLAIM_MODES, kindOf } = require('./daily-reward');
 const { fileKeyStore } = require('@streamorchard/grapevine');
 const { DevLog, diagnostics, playerState, reportLines } = require('./devlog');
@@ -98,6 +99,7 @@ let history = null;
 let archive = null;
 let updates = null;
 let connected = null; // Settings › Connected apps (connected.js)
+let launcher = null; // the link guide's Open button (launcher.js)
 let dailyReward = null; // Kick's daily reward (daily-reward.js)
 let linkDir = null; // where it finds other apps: a folder of its own in demo mode and dev copies
 let quitting = false;
@@ -556,6 +558,7 @@ function setupDemo() {
     demo.seedHistory(farmer, demo.api);
   });
   global.pdDemo = {
+    opened: [], // the apps the link guide's Open button opened (their ids)
     api: demo.api,
     farmer,
     /** One watch event from the player, credited by the stand-in server. */
@@ -572,12 +575,14 @@ function setupDemo() {
     },
     /**
      * A stand-in Stream Multiview, linked through Grapevine the way the real one is: it uses
-     * drops.farming and rewards.daily, and says whether its Kick players are signed in. Off with { stop: true }.
+     * drops.farming and rewards.daily, and says whether its Kick players are signed in. Off with { stop: true };
+     * its own Connect switch off with { on: false } (multiviewSwitch flips it while it runs).
      */
-    multiview: async ({ signedIn = false, mode = 'auto', open = ['pixelpear', 'moonlitmaple'], installed = true, stop = false } = {}) => {
+    multiview: async ({ signedIn = false, mode = 'auto', open = ['pixelpear', 'moonlitmaple'], installed = true, stop = false, on = true } = {}) => {
       const { standInPeer } = require('@streamorchard/grapevine/stand-in-peer');
       await global.pdDemo.multiviewPeer?.stop();
       global.pdDemo.multiviewPeer = null;
+      global.pdDemo.multiviewOn = on;
       const folder = path.join(app.getPath('userData'), 'demo-apps', 'Stream Multiview');
       if (installed) fs.mkdirSync(folder, { recursive: true });
       else fs.rmSync(folder, { recursive: true, force: true });
@@ -589,6 +594,7 @@ function setupDemo() {
         version: '0.4.0',
         provides: { players: '1.0' },
         uses: { 'drops.farming': '1.0', 'rewards.daily': '1.0' },
+        allowed: () => global.pdDemo.multiviewOn,
         keys: fileKeyStore(path.join(app.getPath('userData'), 'demo-multiview-keys.json')),
         timing: { pollMs: 300, backoffMs: [200, 500, 1000] },
       });
@@ -598,6 +604,12 @@ function setupDemo() {
       });
       global.pdDemo.multiviewPeer = peer;
       return true;
+    },
+    /** The stand-in Stream Multiview's own Connect switch, as if flipped in its Settings › Connected apps. */
+    multiviewSwitch: (on) => {
+      global.pdDemo.multiviewOn = !!on;
+      global.pdDemo.multiviewPeer?.link.refresh();
+      connected.link.refresh();
     },
     /**
      * The daily reward, set up for a test or a capture: minutes watched today (60 makes it ready),
@@ -801,7 +813,7 @@ function registerIpc() {
     }
   });
   mainIpc.handle('settings:set', (_e, patch) => {
-    const allowed = ['stallMinutes', 'refreshSeconds', 'autoClaim', 'includeGameDrops', 'unmutePlayer', 'playerOpen', 'categoryOrder', 'disabledCategories', 'forgetOnQuit', 'alertOnStall', 'repeatAlert', 'alertRepeatSeconds', 'minimizeToTray', 'trayPercent', 'prioritizeExpiring', 'queueMode', 'campaignsMinutes', 'streamsMinutes', 'followedMinutes', 'playerMode', 'showChat', 'playerQuality', 'font', 'smartRarity', 'smartHopMinutes', 'notify', 'notifyAway', 'backupEvery', 'backupKeep', 'dailyClaim', 'rewardWatch', 'developerTools', 'developerToolsWarned', 'searchBox', 'searchRecent'];
+    const allowed = ['stallMinutes', 'refreshSeconds', 'autoClaim', 'includeGameDrops', 'unmutePlayer', 'playerOpen', 'categoryOrder', 'disabledCategories', 'forgetOnQuit', 'alertOnStall', 'repeatAlert', 'alertRepeatSeconds', 'minimizeToTray', 'trayPercent', 'prioritizeExpiring', 'queueMode', 'campaignsMinutes', 'streamsMinutes', 'followedMinutes', 'playerMode', 'showChat', 'playerQuality', 'font', 'smartRarity', 'smartHopMinutes', 'notify', 'notifyAway', 'backupEvery', 'backupKeep', 'dailyClaim', 'rewardWatch', 'developerTools', 'developerToolsWarned', 'searchBox', 'searchRecent', 'linkGuide'];
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k)));
     if (clean.stallMinutes !== undefined) clean.stallMinutes = Math.min(120, Math.max(5, Number(clean.stallMinutes) || 20));
     if (clean.refreshSeconds !== undefined) clean.refreshSeconds = Math.min(300, Math.max(30, Number(clean.refreshSeconds) || 60));
@@ -826,6 +838,9 @@ function registerIpc() {
     if (clean.queueMode !== undefined && !['manual', 'smart'].includes(clean.queueMode)) delete clean.queueMode;
     if (clean.dailyClaim !== undefined && !CLAIM_MODES.includes(clean.dailyClaim)) delete clean.dailyClaim;
     for (const k of ['developerTools', 'developerToolsWarned']) if (clean[k] !== undefined) clean[k] = clean[k] === true;
+    // The link guide: the apps it was offered for, by id ('dismissed' or 'done').
+    if (clean.linkGuide !== undefined)
+      clean.linkGuide = Object.fromEntries(Object.entries(clean.linkGuide && typeof clean.linkGuide === 'object' ? clean.linkGuide : {}).filter(([id, v]) => typeof id === 'string' && id.length < 200 && ['dismissed', 'done'].includes(v)));
     if (clean.developerTools === developerTools()) delete clean.developerTools;
     if (clean.playerQuality === 'auto') clean.playerQuality = null;
     if (clean.playerQuality !== undefined && clean.playerQuality !== null) clean.playerQuality = Number(clean.playerQuality);
@@ -852,6 +867,16 @@ function registerIpc() {
   mainIpc.handle('connected:allow', (_e, id) => connected.allowPairing(String(id).slice(0, 200)));
   mainIpc.handle('connected:test', (_e, id) => connected.test(String(id).slice(0, 200)));
   mainIpc.handle('connected:icons', () => connected.icons());
+  // The link guide's Open button: whether the other app can be brought to the front, and doing it.
+  const knownApp = (id) => connected.knownApps.find((x) => x.id === String(id).slice(0, 200) && x.id !== APP_ID) ?? null;
+  mainIpc.handle('connected:can-open', async (_e, id) => {
+    const known = knownApp(id);
+    return !!(known && (await launcher.find(known)));
+  });
+  mainIpc.handle('connected:open', async (_e, id) => {
+    const known = knownApp(id);
+    return known ? launcher.open(known) : { ok: false, text: 'Not an app Pear Drops links with' };
+  });
   mainIpc.handle('connected:activity', (_e, id, opts) => {
     const o = opts && typeof opts === 'object' ? opts : {};
     return connected.activityPage(String(id).slice(0, 200), {
@@ -1194,6 +1219,17 @@ app.whenReady().then(async () => {
     // Demo mode: "installed" means a folder the stand-in makes, not the real Stream Multiview.
     appDataDir: DEMO ? path.join(app.getPath('userData'), 'demo-apps') : app.getPath('appData'),
   });
+  // The link guide's Open button. Demo mode: the stand-in, "installed" by its folder and opened by
+  // noting it (pdDemo.opened), never the real app.
+  launcher = DEMO
+    ? {
+        find: async (known) => (fs.existsSync(path.join(app.getPath('userData'), 'demo-apps', known.name)) ? 'stand-in' : null),
+        open: async (known) => {
+          global.pdDemo.opened.push(known.id);
+          return { ok: true, text: `Opened ${known.name}` };
+        },
+      }
+    : createLauncher({ readShortcut: (lnk) => shell.readShortcutLink(lnk), openPath: (file) => shell.openPath(file) });
   connected.on('change', sendState);
   connected.on('change', noticeWatching);
   connected.on('change', () => farmer.rewardWatchChanged());
