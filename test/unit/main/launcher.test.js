@@ -44,6 +44,17 @@ test('macOS: another app by that name isn’t it; Spotlight finds it elsewhere b
   assert.equal(await createLauncher({ platform: 'darwin', home: '/Users/pat', ...disk({}), run: async () => '' }).find(MV), null);
 });
 
+test('macOS: a copy from before a rename (Grapevine’s formerIds) is found too', async () => {
+  const moved = { id: 'com.streamorchard.streammultiview', formerIds: ['com.glowingpear.streammultiview', "bad' || x"], name: 'Stream Multiview' };
+  const app = '/Applications/Stream Multiview.app';
+  const old = disk({ [app]: '', [path.join(app, 'Contents', 'Info.plist')]: plist('com.glowingpear.streammultiview') });
+  assert.equal(await createLauncher({ platform: 'darwin', home: '/h', ...old, run: async () => '' }).find(moved), app);
+  // Spotlight is asked for each, the bad one left out.
+  const runs = [];
+  await createLauncher({ platform: 'darwin', home: '/h', ...disk({}), run: async (cmd, args) => (runs.push(args[0]), '') }).find(moved);
+  assert.deepEqual(runs, ["kMDItemCFBundleIdentifier == 'com.streamorchard.streammultiview' || kMDItemCFBundleIdentifier == 'com.glowingpear.streammultiview'"]);
+});
+
 test('Windows: its shortcut in the Start Menu or on the Desktop, when what it points to is there', async () => {
   const env = { APPDATA: 'C:\\Users\\pat\\AppData\\Roaming', ProgramData: 'C:\\ProgramData', USERPROFILE: 'C:\\Users\\pat', PUBLIC: 'C:\\Users\\Public' };
   const startMenu = 'C:\\Users\\pat\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Stream Multiview.lnk';

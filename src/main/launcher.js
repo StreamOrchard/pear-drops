@@ -1,7 +1,8 @@
 // Bringing another StreamOrchard app (Stream Multiview) to the front, for the link guide's steps that
 // happen in it, before the two are linked (so Grapevine can't ask it). Only from what the system
-// already shows: on macOS the app with its bundle id (Grapevine's id), in an Applications folder or
-// found by Spotlight; on Windows its shortcut (Grapevine's name) in the Start Menu or on the Desktop,
+// already shows: on macOS the app with its bundle id (Grapevine's install id, or one it had before a
+// rename: its formerIds, so a copy from before a move to StreamOrchard is still found), in an
+// Applications folder or found by Spotlight; on Windows its shortcut (Grapevine's name) in the Start Menu or on the Desktop,
 // when what it points to is there. Starting it again brings the window that's open forward (its
 // single-instance lock). Nothing found, or another system: no button.
 const fs = require('fs');
@@ -42,21 +43,21 @@ function createLauncher({
 } = {}) {
   const looked = new Map(); // app id -> { at, found }
 
-  const isApp = (dir, id) => {
+  const isApp = (dir, ids) => {
     try {
-      return exists(dir) && bundleId(read(path.join(dir, 'Contents', 'Info.plist'))) === id;
+      return exists(dir) && ids.includes(bundleId(read(path.join(dir, 'Contents', 'Info.plist'))));
     } catch {
       return false;
     }
   };
 
-  async function mac(app) {
+  async function mac(app, ids) {
     const named = [path.join('/Applications', `${app.name}.app`), path.join(home, 'Applications', `${app.name}.app`)];
-    const here = named.find((dir) => isApp(dir, app.id));
+    const here = named.find((dir) => isApp(dir, ids));
     if (here) return here;
     // Somewhere else (renamed, another folder): Spotlight knows it by its bundle id.
-    const out = await run('mdfind', [`kMDItemCFBundleIdentifier == '${app.id}'`]);
-    return out.split('\n').map((s) => s.trim()).find((dir) => dir.endsWith('.app') && isApp(dir, app.id)) ?? null;
+    const out = await run('mdfind', [ids.map((id) => `kMDItemCFBundleIdentifier == '${id}'`).join(' || ')]);
+    return out.split('\n').map((s) => s.trim()).find((dir) => dir.endsWith('.app') && isApp(dir, ids)) ?? null;
   }
 
   function windows(app) {
@@ -78,7 +79,8 @@ function createLauncher({
     if (!app?.name || !ID.test(app.id ?? '')) return null;
     const last = looked.get(app.id);
     if (last && now() - last.at < FOUND_MS) return last.found;
-    const found = platform === 'darwin' ? await mac(app) : platform === 'win32' ? windows(app) : null;
+    const ids = [app.id, ...(app.formerIds ?? []).filter((id) => ID.test(id))];
+    const found = platform === 'darwin' ? await mac(app, ids) : platform === 'win32' ? windows(app) : null;
     looked.set(app.id, { at: now(), found });
     return found;
   }
