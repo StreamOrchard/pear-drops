@@ -3504,6 +3504,470 @@ span.img-missing {
 }
 
 /* =========================================================================
+   Link guide (link-guide.js): the welcome screen's layout, walking through linking another app
+   ========================================================================= */
+.guide-left {
+  gap: 24px;
+}
+.guide-eyebrow {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.guide-eyebrow .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+}
+.guide-eyebrow.ok {
+  color: var(--green);
+  border-color: rgba(83, 252, 24, 0.3);
+  background: var(--green-soft);
+}
+.guide .live-dot.green,
+.banner .live-dot.green {
+  background: var(--green);
+}
+.feature.done .fi {
+  background: var(--green-soft);
+  border-color: rgba(83, 252, 24, 0.3);
+}
+/* The steps: a numbered rail, each ticking itself off. */
+.guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+  -webkit-app-region: no-drag;
+}
+.gs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-left: -14px;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  transition:
+    background 0.3s var(--ease),
+    border-color 0.3s var(--ease);
+}
+.gs:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 30px;
+  top: 50px;
+  bottom: -18px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border-2);
+  transition: background 0.4s var(--ease);
+}
+.gs.done:not(:last-child)::before {
+  background: linear-gradient(180deg, var(--green), rgba(83, 252, 24, 0.25));
+}
+.gs-mark {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  color: var(--muted);
+  font: 650 14px/1 var(--font-display);
+  transition: all 0.3s var(--ease);
+}
+.gs-mark .icon {
+  width: 16px;
+  height: 16px;
+}
+.gs-body b {
+  display: block;
+  font-size: 14.5px;
+  margin-bottom: 3px;
+}
+.gs-body span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gs-body span b {
+  display: inline;
+  font-size: inherit;
+  color: var(--text);
+  font-weight: 600;
+}
+.gs.todo .gs-body {
+  opacity: 0.5;
+}
+.gs.done .gs-mark {
+  background: var(--green-soft);
+  border-color: rgba(83, 252, 24, 0.5);
+  color: var(--green);
+  animation: gs-tick 0.5s var(--ease);
+}
+.gs.done .gs-body span {
+  color: var(--muted);
+}
+.gs.active,
+.gs.warn,
+.gs.bad {
+  background: var(--surface-2);
+  border-color: var(--border-2);
+}
+.gs.active .gs-mark {
+  border-color: var(--green);
+  color: var(--text);
+  box-shadow: 0 0 0 0 var(--green-glow);
+  animation: gs-pulse 2s ease-out infinite;
+}
+.gs.active .gs-body span {
+  color: var(--text-2);
+}
+.gs.warn .gs-mark {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: rgba(251, 191, 75, 0.1);
+}
+.gs.bad .gs-mark {
+  border-color: var(--red);
+  color: var(--red);
+  background: rgba(255, 93, 110, 0.1);
+}
+.gs.warn .gs-body span,
+.gs.bad .gs-body span {
+  color: var(--text-2);
+}
+.gs-wait {
+  display: grid;
+  place-items: center;
+  width: 24px;
+}
+.gs-wait .spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+@keyframes gs-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(83, 252, 24, 0.35);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 10px rgba(83, 252, 24, 0);
+  }
+}
+@keyframes gs-tick {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+/* The two apps and the link between them. */
+.gb {
+  position: relative;
+  width: min(600px, 86%);
+  display: grid;
+  grid-template-columns: auto minmax(120px, 1fr) auto;
+  align-items: start;
+}
+.gb-glow {
+  position: absolute;
+  inset: -40% -10%;
+  pointer-events: none;
+  background: radial-gradient(40% 50% at 50% 40%, rgba(83, 252, 24, 0.08), transparent 70%);
+  transition: opacity 0.6s var(--ease);
+}
+.gb-linked .gb-glow {
+  background: radial-gradient(45% 55% at 50% 40%, rgba(83, 252, 24, 0.2), transparent 70%);
+  animation: gb-breathe 4s ease-in-out infinite;
+}
+.gb-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  z-index: 1;
+}
+.gb-app b {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.gb-tile {
+  width: 128px;
+  height: 128px;
+  border-radius: 34px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-2);
+  box-shadow:
+    0 30px 60px -30px rgba(0, 0, 0, 0.9),
+    0 1px 0 var(--highlight) inset;
+  backdrop-filter: blur(8px);
+  animation: float 7s ease-in-out infinite;
+  transition: box-shadow 0.6s var(--ease), border-color 0.6s var(--ease);
+}
+.gb-app.there .gb-tile {
+  animation-delay: -3.5s;
+}
+.gb-tile img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 22px;
+}
+.gb-linked .gb-tile {
+  border-color: rgba(83, 252, 24, 0.35);
+  box-shadow:
+    0 30px 60px -30px rgba(0, 0, 0, 0.9),
+    0 0 50px -10px var(--green-glow),
+    0 1px 0 var(--highlight) inset;
+}
+.gb-line {
+  position: relative;
+  height: 128px;
+  margin: 0 -6px;
+  display: grid;
+  place-items: center;
+}
+.gb-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 8px, transparent 8px 16px);
+}
+.gb-waiting .gb-track {
+  background: repeating-linear-gradient(90deg, rgba(83, 252, 24, 0.55) 0 8px, transparent 8px 16px);
+  animation: gb-flow 0.9s linear infinite;
+}
+.gb-problem .gb-track {
+  background: repeating-linear-gradient(90deg, rgba(251, 191, 75, 0.55) 0 8px, transparent 8px 16px);
+}
+.gb-linked .gb-track {
+  height: 3px;
+  margin-top: -1.5px;
+  background: linear-gradient(90deg, var(--green), var(--teal));
+  box-shadow: 0 0 16px var(--green-glow);
+  animation: gb-draw 0.7s var(--ease) both;
+  transform-origin: left;
+}
+.gb-chip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #101215;
+  border: 1px solid var(--border-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.gb-chip .icon {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.gb-problem .gb-chip {
+  color: var(--amber);
+  border-color: rgba(251, 191, 75, 0.35);
+}
+.gb-problem .gb-chip .icon {
+  color: var(--amber);
+}
+.gb-linked .gb-chip {
+  color: var(--green);
+  border-color: rgba(83, 252, 24, 0.4);
+  animation: gs-tick 0.5s var(--ease) 0.4s both;
+}
+.gb-rider {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #0f1a0c;
+  border: 1px solid rgba(83, 252, 24, 0.45);
+  color: var(--green);
+  opacity: 0;
+  animation: gb-out 3.3s var(--ease) infinite;
+}
+.gb-rider.in {
+  border-color: rgba(46, 230, 197, 0.45);
+  color: var(--teal);
+  background: #0b1715;
+  animation-name: gb-in;
+}
+.gb-rider .icon {
+  width: 14px;
+  height: 14px;
+}
+.gb-burst {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  pointer-events: none;
+}
+.gb-burst i {
+  position: absolute;
+  left: -2px;
+  top: -9px;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--green), transparent);
+  transform: rotate(var(--a)) translateY(-30px) scaleY(0);
+  animation: gb-burst 0.9s var(--ease) calc(0.5s + var(--d)) both;
+}
+.gb-burst i:nth-child(3n) {
+  background: linear-gradient(180deg, var(--teal), transparent);
+}
+.gb-burst i:nth-child(4n) {
+  background: linear-gradient(180deg, var(--gold), transparent);
+}
+@keyframes gb-flow {
+  to {
+    background-position: 16px 0;
+  }
+}
+@keyframes gb-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes gb-breathe {
+  50% {
+    opacity: 0.7;
+  }
+}
+@keyframes gb-out {
+  0% {
+    left: 6%;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 94%;
+    opacity: 0;
+  }
+}
+@keyframes gb-in {
+  0% {
+    left: 94%;
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 6%;
+    opacity: 0;
+  }
+}
+@keyframes gb-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-26px) scaleY(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-70px) scaleY(1);
+  }
+}
+/* A short window: everything closer, so the steps and their buttons fit without scrolling. */
+@media (max-height: 860px) {
+  .guide .welcome-left {
+    padding: 36px 48px 32px 64px;
+    gap: 18px;
+  }
+  .guide h1 {
+    font-size: 42px;
+  }
+  .guide .lede {
+    font-size: 15px;
+  }
+  .guide .features {
+    gap: 10px;
+  }
+  .gs {
+    padding: 9px 14px;
+  }
+  .gs:not(:last-child)::before {
+    top: 44px;
+    bottom: -14px;
+  }
+  .gb-tile {
+    width: 112px;
+    height: 112px;
+    border-radius: 30px;
+  }
+  .gb-tile img {
+    width: 80px;
+    height: 80px;
+  }
+  .gb-line {
+    height: 112px;
+  }
+  .gb-burst {
+    top: 56px;
+  }
+}
+/* The dashboard's one-time notice: another app is installed, not linked yet. */
+.banner.link-offer {
+  border-color: rgba(83, 252, 24, 0.28);
+  background: linear-gradient(90deg, rgba(83, 252, 24, 0.1), rgba(83, 252, 24, 0.02));
+  box-shadow: 0 0 40px -18px var(--green-glow);
+}
+.banner.link-offer .icon-wrap {
+  background: var(--surface-2);
+  border: 1px solid var(--border-2);
+  color: var(--green);
+}
+.banner.link-offer .icon-wrap img {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+/* =========================================================================
    Modal / settings
    ========================================================================= */
 .modal-backdrop {

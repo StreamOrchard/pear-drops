@@ -72,6 +72,8 @@ contextBridge.exposeInMainWorld('pd', {
     allow: (id) => ipcRenderer.invoke('connected:allow', id),
     test: (id) => ipcRenderer.invoke('connected:test', id),
     icons: () => ipcRenderer.invoke('connected:icons'),
+    canOpen: (id) => ipcRenderer.invoke('connected:can-open', id),
+    open: (id) => ipcRenderer.invoke('connected:open', id),
     activity: (id, opts) => ipcRenderer.invoke('connected:activity', id, opts),
     onActivity: (callback) => {
       const listener = () => callback();

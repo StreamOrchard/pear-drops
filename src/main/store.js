@@ -40,6 +40,8 @@ const DEFAULTS = {
   // Settings › Notifications: a desktop notification switch per kind (src/main/notifier.js), all off to start with.
   // Settings › Connected apps: each app's Connect switch, off to start with (connected.js).
   connectedApps: { 'com.glowingpear.streammultiview': { enabled: false } },
+  // The link guide (src/renderer/link-guide.js): the apps it was offered for, so it offers itself once ('dismissed' | 'done').
+  linkGuide: {},
   notify: { claimed: false, ready: false, ended: false, trouble: false, conflict: false, signedOut: false, done: false, newDrops: false, dailyReady: false, dailyClaimed: false },
   notifyAway: false, // only while Pear Drops isn't in front
   window: null, // { bounds, maximized }: remembered between launches

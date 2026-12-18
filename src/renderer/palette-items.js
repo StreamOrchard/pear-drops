@@ -1,4 +1,4 @@
-/* global commands, palette, actions, state, ui, farm, dailyReward, currentCampaigns, categoryEta, trackedRewards, channelNames, rowImage, alarm, upd, dev, devOn, act, hist, SETTINGS_TABS, SETTINGS_ROWS, NOTIFY_KINDS, settingValue, settingWords, openSettings, openSide, openHistory, openModal, openReward, render, crateList, icon, img, esc, fmtMin, fmtDur, fmtEnds, fmtCount, signedInPlayers */
+/* global commands, palette, actions, state, ui, farm, dailyReward, currentCampaigns, categoryEta, trackedRewards, channelNames, rowImage, alarm, upd, dev, devOn, act, hist, SETTINGS_TABS, SETTINGS_ROWS, NOTIFY_KINDS, settingValue, settingWords, openSettings, openSide, openHistory, openModal, openReward, render, crateList, icon, img, esc, fmtMin, fmtDur, fmtEnds, fmtCount, signedInPlayers, guide */
 // What the search box (Ctrl/⌘+K, palette.js) finds in Pear Drops: every drop, reward and channel, every action, every
 // tab and filter by name, and Settings' options. A button with a data-action gets a command here that runs the same
 // action (runAction), so the button and the box can't do different things. The palette-coverage tests (unit and
@@ -755,6 +755,11 @@ function initPaletteItems() {
     (state?.connected?.peers ?? []).flatMap((p) => {
       const out = [];
       const add = (id, title, sub, ic, run, when = true) => when && out.push({ id: `app:${p.id}:${id}`, group: 'Connected apps', title, sub, icon: ic, run });
+      const guiding = guide.app === p.id;
+      add('guide', `Link ${p.name}`, 'A step-by-step guide', 'link', () => runAction('link-guide', { id: p.id }), !guiding && p.status !== 'connected' && p.installed !== false);
+      add('open', `Open ${p.name}`, 'Brings it to the front', 'external', () => runAction('guide-open-app', { id: p.id }), guiding && guide.canOpen === true && p.status !== 'connected');
+      add('guide-test', `Try the link with ${p.name} again`, 'The link guide’s last step', 'refresh', () => runAction('guide-test'), guiding && guide.test?.result?.ok === false);
+      add('guide-link', `Switch on Connect with ${p.name}`, 'The link guide’s first step', 'power', () => runAction('guide-link'), guiding && !p.enabled && p.status !== 'connected');
       add('allow', `Allow ${p.name} to pair`, 'Only if you just switched on Connect there', 'check', () => runAction('connected-allow', { id: p.id }), p.status === 'confirm');
       add('test', `Test the link with ${p.name}`, 'Settings › Connected apps', 'pulse', () => (openSettings('apps'), runAction('connected-test', { id: p.id })), p.enabled);
       add('pair', `Pair again with ${p.name}`, 'Start the pairing afresh', 'link', () => runAction('connected-pair-again', { id: p.id }), p.status === 'pair-again' && p.keyHeldBy === 'us');

@@ -60,6 +60,17 @@ test('open every part of the app, and note every button and tab that shows', asy
   await a.win.waitForTimeout(200);
   await look('History, filtered');
   await click('[data-action="view"][data-id="dashboard"]');
+  // The link guide: the dashboard's notice (Stream Multiview installed, not linked), the intro, and its steps.
+  await a.demo((d) => d.multiview({ stop: true }));
+  await until(a.win, () => document.querySelector('.banner.link-offer'), 'the Link notice');
+  await look('the dashboard’s Link notice');
+  await click('.banner.link-offer [data-action="link-guide"]');
+  await until(a.win, () => document.querySelector('#guide [data-action="guide-link"]'), 'the link guide');
+  await look('the link guide');
+  await click('#guide .welcome-cta [data-action="guide-link"]');
+  await until(a.win, () => document.querySelector('#guide .gs.active [data-action="guide-open-app"]'), 'its steps, with Open');
+  await look('the link guide’s steps');
+  await a.win.keyboard.press('Escape');
   // Every Settings page, with Developer tools on (the stream's ⋯ menu) and a linked Stream Multiview (Activity).
   await a.win.evaluate(() => window.pd.setSettings({ developerTools: true, developerToolsWarned: true }));
   await a.demo((d) => d.multiview({ signedIn: false, mode: 'auto' }));
