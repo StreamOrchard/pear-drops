@@ -23,7 +23,7 @@ function playwright() {
  */
 const SETTLE_MS = 500;
 
-async function launchApp({ signedIn = true, seed = true, eventSeconds = 120, hidden = !process.env.PD_TEST_VISIBLE, mirror = false, settings, files = {}, env: extraEnv = {}, scale, size = { width: 1480, height: 940 } } = {}) {
+async function launchApp({ signedIn = true, seed = true, eventSeconds = 120, hidden = !process.env.PD_TEST_VISIBLE, mirror = false, settings, files = {}, env: extraEnv = {}, scale, size = { width: 1480, height: 940 }, args = [] } = {}) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-test-'));
   fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ dailyClaim: 'self', ...settings }));
   // Other files to start with in the data folder, e.g. { 'updates.json': {...} } or { 'backups/x.db': buffer }.
@@ -46,7 +46,7 @@ async function launchApp({ signedIn = true, seed = true, eventSeconds = 120, hid
   };
   // --no-sandbox: Ubuntu (GitHub's Linux runners) blocks the user namespaces Electron's sandbox needs, so it
   // wouldn't start there. The app's own pages keep their per-page sandbox.
-  const app = await playwright()._electron.launch({ args: ['--no-sandbox', ROOT], cwd: ROOT, env });
+  const app = await playwright()._electron.launch({ args: ['--no-sandbox', ROOT, ...args], cwd: ROOT, env });
   const errors = [];
   // An app that ends on its own (a crash) only fails the next call with "Target page, context or
   // browser has been closed": say how it ended, with the last lines it wrote.

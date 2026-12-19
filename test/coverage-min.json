@@ -12,7 +12,7 @@
   "src/main/guard.js": 100,
   "src/main/history.js": 99,
   "src/main/kick-api.js": 78,
-  "src/main/launcher.js": 100,
+  "src/main/app-links.js": 100,
   "src/main/notifier.js": 100,
   "src/main/palette.js": 100,
   "src/main/security.js": 30,

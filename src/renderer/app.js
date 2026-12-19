@@ -1549,7 +1549,8 @@ function connectedPane() {
     // Not linked yet: the link guide walks through it, a step at a time (link-guide.js).
     if (!notInstalled && (p.status === 'off' || p.status === 'waiting')) action = `<button class="btn sm primary" data-action="link-guide" data-id="${esc(p.id)}">${icon('sparkle')} Guide me</button>`;
     const paired = p.pairedAt ? `<span class="app-paired">Paired ${new Date(p.pairedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>` : '';
-    return `<div class="app-card ${p.status}">
+    const lit = ui.litApp?.id === p.id && Date.now() - ui.litApp.at < 2400 ? 'lit' : '';
+    return `<div class="app-card ${p.status} ${lit}">
       <div class="app-head">
         ${ui.appIcons?.[p.id] ? `<img class="app-logo" src="${ui.appIcons[p.id]}" alt="" />` : '<span class="app-logo"></span>'}
         <div class="app-info"><b>${name}</b><span>${esc(p.summary)}</span>
@@ -2164,7 +2165,7 @@ const actions = {
     render();
   },
   'guide-close': () => closeGuide(),
-  // Brings the other app to the front (launcher.js), for the steps that happen in it.
+  // Brings the other app to the front (Grapevine's launcher), on its Connected apps page when it can, for the steps that happen in it.
   'guide-open-app': (el) => {
     const id = el.dataset.id || guide.app;
     window.pd.connected
@@ -2408,6 +2409,7 @@ window.pd.onState((next) => {
   if (['signed-out', 'signing-in'].includes(state?.auth?.status) && next.auth?.status === 'signed-in') ui.freshSignIn = true;
   state = next;
   render();
+  if (ui.appsLink) showAppsLink();
   // Why isn't this farming? follows what the farmer does while it's open.
   if (ui.modal === 'why') loadWhy();
 });
@@ -2415,8 +2417,30 @@ window.pd.onState((next) => {
 document.addEventListener('pointerover', (e) => (ui.comingHover = !!e.target.closest?.('.coming')));
 document.documentElement.addEventListener('pointerleave', () => (ui.comingHover = false));
 
-// A desktop notification was clicked: the app came forward, on the view it's about.
-window.pd.onShowView((view) => {
+/**
+ * Opened by a link (peardrops://connected-apps/stream-multiview, from Stream Multiview's Open Pear
+ * Drops): Settings › Connected apps, that app's card lit. The link guide stays, if it's open for that
+ * app, as it shows the same next step. Signed out, the welcome screen is the place (the guide offers
+ * itself after signing in). Until the app knows, it waits.
+ */
+function showAppsLink() {
+  const status = state?.auth?.status;
+  if (!status || status === 'checking') return;
+  const { id } = ui.appsLink;
+  ui.appsLink = null;
+  if (status !== 'signed-in' || (id && guide.app === id)) return;
+  if (guide.app) closeGuide();
+  openSettings('apps');
+  ui.litApp = id ? { id, at: Date.now() } : null;
+  render();
+}
+
+// A desktop notification was clicked (or a link opened): the app came forward, on the view it's about.
+window.pd.onShowView((view, about) => {
+  if (view === 'apps') {
+    ui.appsLink = { id: about };
+    return showAppsLink();
+  }
   // Stream Multiview's chest was clicked: the daily reward's card, open on the dashboard.
   if (view === 'reward') {
     ui.view = 'dashboard';

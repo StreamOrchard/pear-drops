@@ -4813,6 +4813,26 @@ input[type='range']::-webkit-slider-thumb {
 }
 /* Settings › Connected apps: a card per app, with its logo, what it is, its switch, what the
    two apps share, and one line on how it's going. */
+/* Opened by a link (Stream Multiview's Open Pear Drops): its card glows once, so it's clear where to look. */
+.app-card.lit {
+  animation: app-lit 2.4s ease-out;
+}
+@keyframes app-lit {
+  0%,
+  30% {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 30%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-card.lit {
+    animation-duration: 0.01s;
+  }
+}
+
 .app-card {
   margin-top: 12px;
   border: 1px solid var(--border);
