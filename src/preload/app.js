@@ -104,8 +104,10 @@ contextBridge.exposeInMainWorld('pd', {
     show: () => ipcRenderer.invoke('backups:show'),
   },
   notifySystemSettings: () => ipcRenderer.invoke('notify:system-settings'),
+  // A view to show: 'reward' (Stream Multiview's chest), a notification's, or 'apps' with the app it's
+  // about (a peardrops:// link).
   onShowView: (callback) => {
-    const listener = (_event, view) => callback(view);
+    const listener = (_event, view, about) => callback(view, typeof about === 'string' ? about : null);
     ipcRenderer.on('show-view', listener);
     return () => ipcRenderer.removeListener('show-view', listener);
   },

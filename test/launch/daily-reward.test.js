@@ -480,7 +480,7 @@ test('claiming the Weekly Reward: its prize (one with no word of its own) stays 
   await until(a.win, () => document.querySelector('.dr-pop .dr-card.crate.state-claimed .dr-tab.on[data-id="weekly-demo"]'), 'its page, claimed');
   const text = await a.win.textContent('.dr-pop .dr-card');
   assert.match(text, /Streaks Recharge\s*Epic reward/);
-  assert.match(text, /Next one in \d+d/);
+  assert.match(text, /Next one in \d+[dh]\b/, 'in days, or hours in its last two'); // (the week resets on a set day: a run near it says hours)
   assert.match(text, /Won so far\s*1/);
   assert.ok(
     events().some((e) => e.type === 'daily-reward' && e.crate === 'Weekly Reward' && e.text === 'Weekly Reward: Streaks Recharge, epic reward, new to your collection'),

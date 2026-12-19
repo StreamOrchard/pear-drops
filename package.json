@@ -35,6 +35,14 @@
   "build": {
     "appId": "com.streamorchard.peardrops",
     "productName": "Pear Drops",
+    "protocols": [
+      {
+        "name": "Pear Drops",
+        "schemes": [
+          "peardrops"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -104,10 +112,14 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@streamorchard/grapevine": "^0.11.2"
+    "@streamorchard/grapevine": "^0.13.0"
   },
   "grapevine": {
     "app": "com.streamorchard.peardrops",
+    "scheme": "peardrops",
+    "links": {
+      "connected-apps": "settings/connected-apps/{from}"
+    },
     "provides": {
       "drops.farming": "1.0",
       "rewards.daily": "1.0"

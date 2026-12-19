@@ -9,7 +9,7 @@ const guide = {
   app: null, // the app it's linking with (its id); null while closed
   phase: 'intro', // 'intro', then 'steps' once Link them is pressed
   test: null, // the round trip once linked: { running } or { result, at }
-  canOpen: null, // whether the other app can be brought to the front (launcher.js): null until asked
+  canOpen: null, // whether the other app can be brought to the front (Grapevine's launcher, in main.js): null until asked
 };
 
 /**

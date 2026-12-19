@@ -16,9 +16,9 @@ const { openDb, OLD_FILES } = require('./db');
 const { Backups, EVERY, KEEP } = require('./backups');
 const { Updates, parseChangelog } = require('./updates');
 const { Connected, APP_ID } = require('./connected');
-const { createLauncher } = require('./launcher');
+const { createAppLinks } = require('./app-links');
 const { DailyReward, CLAIM_MODES, kindOf } = require('./daily-reward');
-const { fileKeyStore } = require('@streamorchard/grapevine');
+const { fileKeyStore, createLauncher } = require('@streamorchard/grapevine');
 const { DevLog, diagnostics, playerState, reportLines } = require('./devlog');
 const { isPaletteKey, cleanMemory } = require('./palette');
 
@@ -69,6 +69,31 @@ if (DEMO) {
 // Dev copies and tests run against their own data folder.
 if (env('PD_DEV_DATA')) app.setPath('userData', env('PD_DEV_DATA'));
 
+// One copy per data folder: starting it again (its shortcut, Stream Multiview's Open Pear Drops) brings the
+// open one to the front instead, with a link it was given (second-instance, below).
+if (!app.requestSingleInstanceLock()) app.exit(0);
+
+// Links that open Settings › Connected apps (app-links.js: peardrops://settings/connected-apps/stream-multiview,
+// from Stream Multiview's Open Pear Drops). macOS: open-url, which can come before the app is ready. Windows and
+// Linux: the arguments, here and in second-instance. An installed copy says it handles them (macOS:
+// electron-builder's protocols).
+const appLinks = createAppLinks({
+  show: (link) => {
+    showMain();
+    sendTo(mainWindow, 'show-view', 'apps', link.from?.id ?? null);
+  },
+});
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  appLinks.url(url);
+});
+app.on('second-instance', (_event, argv) => {
+  showMain();
+  appLinks.argv(argv);
+});
+appLinks.argv(process.argv);
+if (app.isPackaged && !DEMO && process.platform !== 'darwin' && appLinks.scheme) app.setAsDefaultProtocolClient(appLinks.scheme);
+
 // Keep the hidden/docked player running at full speed, and let it autoplay with
 // sound (the window itself is muted, so nothing is audible).
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -99,7 +124,7 @@ let history = null;
 let archive = null;
 let updates = null;
 let connected = null; // Settings › Connected apps (connected.js)
-let launcher = null; // the link guide's Open button (launcher.js)
+let launcher = null; // the link guide's Open button (Grapevine's createLauncher)
 let dailyReward = null; // Kick's daily reward (daily-reward.js)
 let linkDir = null; // where it finds other apps: a folder of its own in demo mode and dev copies
 let quitting = false;
@@ -125,9 +150,9 @@ function appState() {
 }
 
 /** Sends to a window's page unless it (or its page) is already gone, e.g. while quitting. */
-function sendTo(win, channel, payload) {
+function sendTo(win, channel, ...payload) {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
-  win.webContents.send(channel, payload);
+  win.webContents.send(channel, ...payload);
 }
 
 /** An error for Settings › Developer: kept, saved soon, and the page told. */
@@ -331,6 +356,7 @@ function createMainWindow() {
   };
   ['resize', 'move', 'maximize', 'unmaximize'].forEach((e) => mainWindow.on(e, saveSoon));
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.webContents.once('did-finish-load', () => appLinks.ready()); // a link that came before the page can show it
   // With tray mode on, closing or minimizing keeps farming in the menu bar / tray.
   mainWindow.on('close', (event) => {
     if (quitting || !store.get().minimizeToTray) return;
@@ -867,15 +893,16 @@ function registerIpc() {
   mainIpc.handle('connected:allow', (_e, id) => connected.allowPairing(String(id).slice(0, 200)));
   mainIpc.handle('connected:test', (_e, id) => connected.test(String(id).slice(0, 200)));
   mainIpc.handle('connected:icons', () => connected.icons());
-  // The link guide's Open button: whether the other app can be brought to the front, and doing it.
+  // The link guide's Open button: whether the other app can be brought to the front, and doing it, on its
+  // Connected apps page when it handles its link (Grapevine's launcher).
   const knownApp = (id) => connected.knownApps.find((x) => x.id === String(id).slice(0, 200) && x.id !== APP_ID) ?? null;
   mainIpc.handle('connected:can-open', async (_e, id) => {
     const known = knownApp(id);
-    return !!(known && (await launcher.find(known)));
+    return !!(known && (await launcher.find(known).catch(() => null)));
   });
   mainIpc.handle('connected:open', async (_e, id) => {
     const known = knownApp(id);
-    return known ? launcher.open(known) : { ok: false, text: 'Not an app Pear Drops links with' };
+    return known ? launcher.open(known, { link: 'connected-apps', from: 'pear-drops' }) : { ok: false, link: false, text: 'Not an app Pear Drops links with' };
   });
   mainIpc.handle('connected:activity', (_e, id, opts) => {
     const o = opts && typeof opts === 'object' ? opts : {};
@@ -1219,17 +1246,23 @@ app.whenReady().then(async () => {
     // Demo mode: "installed" means a folder the stand-in makes, not the real Stream Multiview.
     appDataDir: DEMO ? path.join(app.getPath('userData'), 'demo-apps') : app.getPath('appData'),
   });
-  // The link guide's Open button. Demo mode: the stand-in, "installed" by its folder and opened by
-  // noting it (pdDemo.opened), never the real app.
+  // The link guide's Open button: Grapevine's launcher, which finds the other app only from what the
+  // system shows. Demo mode: the stand-in, "installed" by its folder and opened by noting it
+  // (pdDemo.opened), never the real app.
   launcher = DEMO
     ? {
-        find: async (known) => (fs.existsSync(path.join(app.getPath('userData'), 'demo-apps', known.name)) ? 'stand-in' : null),
-        open: async (known) => {
+        find: async (known) => (fs.existsSync(path.join(app.getPath('userData'), 'demo-apps', known.dataFolder)) ? { path: null, links: true } : null),
+        open: async (known, { link }) => {
           global.pdDemo.opened.push(known.id);
-          return { ok: true, text: `Opened ${known.name}` };
+          return { ok: true, link: !!link, text: `Opened ${known.name}` };
         },
       }
-    : createLauncher({ readShortcut: (lnk) => shell.readShortcutLink(lnk), openPath: (file) => shell.openPath(file) });
+    : createLauncher({
+        readShortcut: (lnk) => shell.readShortcutLink(lnk),
+        openPath: (file) => shell.openPath(file),
+        openExternal: (url) => shell.openExternal(url),
+        handlerFor: (url) => app.getApplicationNameForProtocol(url),
+      });
   connected.on('change', sendState);
   connected.on('change', noticeWatching);
   connected.on('change', () => farmer.rewardWatchChanged());
