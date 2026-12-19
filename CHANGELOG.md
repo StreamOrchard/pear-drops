@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.42 (current)
+## 0.1.43 (current)
+- Stream Multiview can open Connected apps here, and its card opens Stream Multiview there
+
+## 0.1.42
 - A step-by-step guide links Stream Multiview after you sign in
 
 ## 0.1.41
