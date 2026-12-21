@@ -33,15 +33,41 @@ class KickApi {
     return session.fromPartition(PARTITION);
   }
 
+  /**
+   * The hidden kick.com page the requests run in, loaded again whenever it isn't on kick.com: its
+   * first load failed (the app opened at login before the network was up, which leaves Chromium's
+   * error page, where the login can't be read), or its page has crashed since.
+   */
   async ensureWindow() {
-    if (this.win && !this.win.isDestroyed()) return this.loading;
-    this.win = new BrowserWindow({
+    if (!this.win || this.win.isDestroyed()) {
+      this.win = this.createWindow();
+      this.win.webContents.setAudioMuted(true);
+      this.loading = null;
+    }
+    const pending = this.loading;
+    if (pending && (await pending) && this.onKick()) return;
+    // Requests waiting together share one new load.
+    if (this.loading === pending) {
+      const onKick = () => this.onKick();
+      this.loading = this.win.loadURL(`${KICK}/robots.txt`).then(onKick, onKick);
+    }
+    if (!(await this.loading)) throw new Error('Kick’s page did not load');
+  }
+
+  createWindow() {
+    return new BrowserWindow({
       show: false,
       webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, backgroundThrottling: false },
     });
-    this.win.webContents.setAudioMuted(true);
-    this.loading = this.win.loadURL(`${KICK}/robots.txt`).catch(() => {});
-    return this.loading;
+  }
+
+  /** Whether the hidden page is on kick.com (not an error page, and not crashed). */
+  onKick() {
+    try {
+      return this.win?.webContents.mainFrame?.origin === KICK;
+    } catch {
+      return false; // its page crashed
+    }
   }
 
   /** Whether a Kick login cookie exists (its value stays in the cookie store). */
@@ -82,7 +108,16 @@ class KickApi {
       }
     })(${JSON.stringify(payload)})`;
     const started = Date.now();
-    const res = await this.win.webContents.executeJavaScript(script, true);
+    let res;
+    try {
+      res = await this.win.webContents.executeJavaScript(script, true);
+    } catch (err) {
+      // The page broke under the request (it crashed or left kick.com): load it again next time.
+      this.loading = null;
+      const error = new Error(`Kick’s page could not run the request${err?.message ? `: ${err.message}` : ''}`);
+      this.noteRequest({ url, method, status: 0, ms: Date.now() - started, res: { text: error.message } });
+      throw error;
+    }
     this.noteRequest({ url, method, status: res.status, ms: Date.now() - started, res });
     if (!res.ok) throw new ApiError(res.status, url, res.json ?? res.text);
     return res.json;
