@@ -2,7 +2,10 @@
 
 Versions follow `major.minor.patch`. Each release's notes are written when it's published.
 
-## 0.1.43 (current)
+## 0.1.44 (current)
+- Pear Drops reconnects to Kick on its own when it opened before the network was up
+
+## 0.1.43
 - Stream Multiview can open Connected apps here, and its card opens Stream Multiview there
 
 ## 0.1.42
