@@ -161,3 +161,80 @@ test('each request tells Settings › Developer what was asked and what came bac
   answers.push({ status: 200, ok: true, json: { ok: 2 }, text: null });
   assert.deepEqual(await api.request('https://kick.com/emotes'), { ok: 2 });
 });
+
+/** A hidden page whose loads go as `loads` says (true: lands on kick.com; false: Chromium's error page). */
+function fakePage(loads, answer = () => ({ status: 200, ok: true, json: { ok: 1 }, text: null })) {
+  const page = { origin: null, loaded: 0, crashed: false, answer };
+  const webContents = {
+    setAudioMuted() {},
+    get mainFrame() {
+      if (page.crashed) throw new Error('Render frame was disposed before WebFrameMain could be accessed');
+      return { origin: page.origin };
+    },
+    executeJavaScript: async () => page.answer(),
+  };
+  page.win = {
+    webContents,
+    isDestroyed: () => false,
+    loadURL: async (url) => {
+      assert.equal(url, 'https://kick.com/robots.txt');
+      page.loaded += 1;
+      page.crashed = false;
+      const ok = loads.shift() ?? true;
+      page.origin = ok ? 'https://kick.com' : 'null';
+      if (!ok) throw Object.assign(new Error('ERR_INTERNET_DISCONNECTED (-106) loading https://kick.com/robots.txt'), { code: 'ERR_INTERNET_DISCONNECTED' });
+    },
+  };
+  const api = new KickApi();
+  api.createWindow = () => page.win;
+  return { api, page };
+}
+
+test('a first load that fails (no network yet) is tried again on the next request, instead of leaving the page on Chromium’s error page', async () => {
+  const { api, page } = fakePage([false, false, true]);
+  await assert.rejects(api.request('https://web.kick.com/api/v1/drops/campaigns'), { message: 'Kick’s page did not load' });
+  await assert.rejects(api.request('https://web.kick.com/api/v1/drops/campaigns'), { message: 'Kick’s page did not load' });
+  assert.deepEqual(await api.request('https://web.kick.com/api/v1/drops/campaigns'), { ok: 1 }, 'the network is back');
+  assert.deepEqual(await api.request('https://web.kick.com/api/v1/drops/progress'), { ok: 1 });
+  assert.equal(page.loaded, 3, 'a page on kick.com is kept, not loaded again for each request');
+});
+
+test('requests waiting on the page together share one load', async () => {
+  const { api, page } = fakePage([true]);
+  const answers = await Promise.all([api.request('https://kick.com/a'), api.request('https://kick.com/b'), api.request('https://kick.com/c')]);
+  assert.deepEqual(answers, [{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
+  assert.equal(page.loaded, 1);
+});
+
+test('a page that crashed or left kick.com is loaded again', async () => {
+  const { api, page } = fakePage([]);
+  await api.request('https://kick.com/a');
+  page.crashed = true;
+  assert.deepEqual(await api.request('https://kick.com/b'), { ok: 1 });
+  assert.equal(page.loaded, 2);
+  page.origin = 'null';
+  await api.request('https://kick.com/c');
+  assert.equal(page.loaded, 3);
+});
+
+test('a request the page could not run fails with words to say, and the page is loaded again next time', async () => {
+  const { api, page } = fakePage([]);
+  const notes = [];
+  api.onRequest = (r) => notes.push(r);
+  // What Electron gives back when the page throws a DOMException: an empty object.
+  page.answer = () => Promise.reject({});
+  await assert.rejects(api.request('https://kick.com/api/v1/user'), { message: 'Kick’s page could not run the request' });
+  page.answer = () => Promise.reject(new Error('Render frame was disposed before WebFrameMain could be accessed'));
+  await assert.rejects(api.request('https://kick.com/api/v1/user'), { message: 'Kick’s page could not run the request: Render frame was disposed before WebFrameMain could be accessed' });
+  assert.deepEqual(
+    notes.map(({ ms, ...n }) => n),
+    [
+      { url: 'https://kick.com/api/v1/user', method: 'GET', status: 0, body: undefined, error: 'Kick’s page could not run the request' },
+      { url: 'https://kick.com/api/v1/user', method: 'GET', status: 0, body: undefined, error: 'Kick’s page could not run the request: Render frame was disposed before WebFrameMain could be accessed' },
+    ],
+  );
+  assert.equal(page.loaded, 2, 'the request after a failure loads the page again');
+  page.answer = () => ({ status: 200, ok: true, json: { ok: 2 }, text: null });
+  assert.deepEqual(await api.request('https://kick.com/emotes'), { ok: 2 });
+  assert.equal(page.loaded, 3);
+});
